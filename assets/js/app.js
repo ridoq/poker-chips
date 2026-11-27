@@ -1,0 +1,1556 @@
+/**
+ * Poker Chips Companion - Dual Mode Engine:
+ * Mode 1: OFFLINE (Companion Chip Manager / Satu Meja - Kartu Fisik)
+ * Mode 2: ONLINE (WebRTC P2P + Bot Bandar & Pembagi Kartu Otomatis)
+ */
+
+// --- Web Audio Synthesizer (Zero External Dependencies) ---
+class PokerAudio {
+    constructor() {
+        this.ctx = null;
+        this.enabled = true;
+    }
+
+    init() {
+        if (!this.ctx) {
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            if (AudioContext) {
+                this.ctx = new AudioContext();
+            }
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume();
+        }
+    }
+
+    playClink() {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(1800, now);
+        osc.frequency.exponentialRampToValueAtTime(800, now + 0.08);
+        gain.gain.setValueAtTime(0.3, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.08);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.08);
+    }
+
+    playCheckKnock() {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+        [0, 0.09].forEach(delay => {
+            const now = this.ctx.currentTime + delay;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(120, now);
+            osc.frequency.exponentialRampToValueAtTime(40, now + 0.07);
+            gain.gain.setValueAtTime(0.4, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.07);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.07);
+        });
+    }
+
+    playFold() {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(350, now);
+        osc.frequency.exponentialRampToValueAtTime(100, now + 0.15);
+        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.15);
+    }
+
+    playTurnPing() {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(587.33, now);
+        osc.frequency.setValueAtTime(880.00, now + 0.1);
+        gain.gain.setValueAtTime(0.25, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.35);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.35);
+    }
+
+    playWinFanfare() {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+        const notes = [523.25, 659.25, 783.99, 1046.50];
+        notes.forEach((freq, idx) => {
+            const now = this.ctx.currentTime + (idx * 0.12);
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, now);
+            gain.gain.setValueAtTime(0.35, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.25);
+        });
+    }
+}
+
+const sound = new PokerAudio();
+
+// --- Avatars ---
+const AVATARS = ['♠️', '♥️', '♦️', '♣️', '🃏', '👑', '🦁', '🦊', '🐺', '🐉'];
+
+// --- Main Application State ---
+const appState = {
+    mode: 'offline', // 'offline' or 'online'
+    offlinePlayers: ['Ridoo', 'Budi', 'Andi', 'Citra'],
+    
+    // Game Room State
+    room: null,
+    myPlayerId: 'p_host',
+    isHost: true,
+
+    // WebRTC Online Networking
+    peer: null,
+    connections: [], // Host stores connection to each client
+    hostConn: null,  // Client stores connection to host
+
+    // UI state
+    selectedWinners: new Set(),
+    activeRaiseAmount: 0,
+    isTurnAlerted: false
+};
+
+// Number formatter
+function fmt(num) {
+    if (num === null || num === undefined) return '0';
+    return Number(num).toLocaleString('id-ID');
+}
+
+// Show Toast
+function showToast(msg, type = 'info') {
+    const container = document.getElementById('toastContainer');
+    if (!container) return;
+
+    const el = document.createElement('div');
+    el.className = `toast-msg toast-${type}`;
+    el.innerHTML = `<span>${msg}</span>`;
+    container.appendChild(el);
+
+    setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => el.remove(), 250);
+    }, 3200);
+}
+
+// Toggle Mode (Offline vs Online)
+function switchMode(newMode) {
+    appState.mode = newMode;
+    document.getElementById('tabOffline').classList.toggle('active', newMode === 'offline');
+    document.getElementById('tabOnline').classList.toggle('active', newMode === 'online');
+    document.getElementById('panelOffline').classList.toggle('hidden', newMode !== 'offline');
+    document.getElementById('panelOnline').classList.toggle('hidden', newMode !== 'online');
+}
+
+// =========================================================
+// MODE 1: OFFLINE (COMPANION CHIP MANAGER)
+// =========================================================
+
+function renderOfflinePlayerTags() {
+    const container = document.getElementById('offlinePlayerTags');
+    if (!container) return;
+    container.innerHTML = appState.offlinePlayers.map((name, idx) => `
+        <div class="player-chip-tag">
+            <span>${AVATARS[idx % AVATARS.length]}</span>
+            <span>${name}</span>
+            ${appState.offlinePlayers.length > 2 ? `<span onclick="removeOfflinePlayer(${idx})" class="tag-del-btn" title="Hapus Pemain">&times;</span>` : ''}
+        </div>
+    `).join('');
+}
+
+function addOfflinePlayer() {
+    const input = document.getElementById('offlinePlayerInput');
+    const name = input.value.trim();
+    if (!name) return;
+    if (appState.offlinePlayers.length >= 10) {
+        showToast('Maksimal 10 pemain di satu meja!', 'warning');
+        return;
+    }
+    appState.offlinePlayers.push(name);
+    input.value = '';
+    renderOfflinePlayerTags();
+}
+
+function removeOfflinePlayer(idx) {
+    if (appState.offlinePlayers.length <= 2) {
+        showToast('Minimal harus ada 2 pemain!', 'warning');
+        return;
+    }
+    appState.offlinePlayers.splice(idx, 1);
+    renderOfflinePlayerTags();
+}
+
+function startOfflineGame() {
+    sound.init();
+    const startingChips = parseInt(document.getElementById('offlineStartingChips').value) || 5000;
+    const initialSB = parseInt(document.getElementById('offlineInitialSB').value) || 20;
+    const initialBB = initialSB * 2;
+    const blindRule = document.getElementById('offlineBlindRule').value || 'every_round';
+    const blindStep = 10;
+
+    const players = appState.offlinePlayers.map((name, idx) => ({
+        id: `p_${idx}`,
+        name: name,
+        seat: idx,
+        chips: startingChips,
+        current_bet: 0,
+        total_hand_bet: 0,
+        status: 'active',
+        is_host: idx === 0,
+        avatar: AVATARS[idx % AVATARS.length]
+    }));
+
+    appState.room = {
+        mode: 'offline',
+        code: 'MEJA-OFFLINE',
+        settings: {
+            starting_chips: startingChips,
+            initial_sb: initialSB,
+            initial_bb: initialBB,
+            blind_rule: blindRule,
+            blind_step: blindStep
+        },
+        game: {
+            hand_number: 0,
+            round_stage: 'not_started',
+            small_blind: initialSB,
+            big_blind: initialBB,
+            pot: 0,
+            current_round_pot: 0,
+            current_highest_bet: 0,
+            min_raise: initialBB,
+            dealer_index: -1,
+            sb_index: -1,
+            bb_index: -1,
+            current_turn_index: -1,
+            last_raiser_index: -1,
+            acted_players: [],
+            logs: ['Meja Offline Dimulai! Kartu fisik dipegang pemain.'],
+            winners: []
+        },
+        players: players
+    };
+
+    appState.myPlayerId = players[0].id;
+    appState.isHost = true;
+
+    // Start Hand #1
+    initNextHandOffline();
+    render();
+    showToast('Meja Offline dimulai! Selamat bermain.', 'success');
+}
+
+function calculateBlinds(initialSB, handNum, rule, step) {
+    const handsPassed = Math.max(0, handNum - 1);
+    if (rule === 'every_round') {
+        const sb = initialSB + (handsPassed * step);
+        return [sb, sb * 2];
+    } else if (rule === 'every_3_hands') {
+        const levels = Math.floor(handsPassed / 3);
+        const sb = Math.round((initialSB * Math.pow(1.5, levels)) / 5) * 5;
+        return [sb, sb * 2];
+    } else if (rule === 'every_5_hands') {
+        const levels = Math.floor(handsPassed / 5);
+        const sb = Math.round(initialSB * Math.pow(2, levels));
+        return [sb, sb * 2];
+    }
+    return [initialSB, initialSB * 2];
+}
+
+function initNextHandOffline() {
+    const r = appState.room;
+    const g = r.game;
+    const n = r.players.length;
+
+    // Filter players with chips > 0
+    let eligible = 0;
+    r.players.forEach(p => {
+        if (p.chips > 0) {
+            p.status = 'active';
+            p.current_bet = 0;
+            p.total_hand_bet = 0;
+            eligible++;
+        } else {
+            p.status = 'busted';
+            p.current_bet = 0;
+        }
+    });
+
+    if (eligible < 2) {
+        showToast('Minimal 2 pemain harus memiliki chip! Silakan Rebuy pemain yang kehabisan chip.', 'warning');
+        return;
+    }
+
+    g.hand_number += 1;
+    const [sbAmt, bbAmt] = calculateBlinds(r.settings.initial_sb, g.hand_number, r.settings.blind_rule, r.settings.blind_step);
+    g.small_blind = sbAmt;
+    g.big_blind = bbAmt;
+
+    // Rotate dealer
+    g.dealer_index = (g.dealer_index + 1) % n;
+    while (r.players[g.dealer_index].status === 'busted') {
+        g.dealer_index = (g.dealer_index + 1) % n;
+    }
+
+    // Determine SB & BB
+    if (eligible === 2) {
+        g.sb_index = g.dealer_index;
+        g.bb_index = getNextActivePlayer(g.dealer_index);
+    } else {
+        g.sb_index = getNextActivePlayer(g.dealer_index);
+        g.bb_index = getNextActivePlayer(g.sb_index);
+    }
+
+    // Deduct Small Blind
+    const sbPlayer = r.players[g.sb_index];
+    const actualSB = Math.min(sbPlayer.chips, sbAmt);
+    sbPlayer.chips -= actualSB;
+    sbPlayer.current_bet = actualSB;
+    sbPlayer.total_hand_bet = actualSB;
+    if (sbPlayer.chips === 0) sbPlayer.status = 'all_in';
+
+    // Deduct Big Blind
+    const bbPlayer = r.players[g.bb_index];
+    const actualBB = Math.min(bbPlayer.chips, bbAmt);
+    bbPlayer.chips -= actualBB;
+    bbPlayer.current_bet = actualBB;
+    bbPlayer.total_hand_bet = actualBB;
+    if (bbPlayer.chips === 0) bbPlayer.status = 'all_in';
+
+    g.pot = 0;
+    g.current_round_pot = actualSB + actualBB;
+    g.current_highest_bet = Math.max(actualSB, actualBB);
+    g.min_raise = g.current_highest_bet + bbAmt;
+
+    // First turn: Heads up -> SB acts first. 3+ -> Under the gun (left of BB)
+    g.current_turn_index = (eligible === 2) ? g.sb_index : getNextActivePlayer(g.bb_index);
+    g.last_raiser_index = g.bb_index;
+    g.acted_players = [];
+    g.round_stage = 'preflop';
+    g.winners = [];
+
+    g.logs.push(`=== Putaran #${g.hand_number} Dimulai === | SB: ${fmt(sbAmt)} / BB: ${fmt(bbAmt)}`);
+    sound.playClink();
+}
+
+function getNextActivePlayer(startIndex) {
+    const players = appState.room.players;
+    const n = players.length;
+    for (let i = 1; i <= n; i++) {
+        const idx = (startIndex + i) % n;
+        if (players[idx].status === 'active') {
+            return idx;
+        }
+    }
+    return -1;
+}
+
+// Advance Betting Stage (Pre-flop -> Flop -> Turn -> River -> Showdown)
+function advanceBettingStage() {
+    const r = appState.room;
+    const g = r.game;
+
+    // Sweep current round bets into pot
+    let sweep = 0;
+    r.players.forEach(p => {
+        sweep += p.current_bet;
+        p.current_bet = 0;
+    });
+
+    g.pot += sweep;
+    g.current_round_pot = 0;
+    g.current_highest_bet = 0;
+    g.min_raise = g.big_blind;
+    g.last_raiser_index = -1;
+    g.acted_players = [];
+
+    const order = ['preflop', 'flop', 'turn', 'river', 'showdown'];
+    const curIdx = order.indexOf(g.round_stage);
+
+    if (curIdx !== -1 && curIdx < order.length - 1) {
+        g.round_stage = order[curIdx + 1];
+        g.logs.push(`--- Tahap ${g.round_stage.toUpperCase()} (Total Pot: ${fmt(g.pot)} chip) ---`);
+
+        if (g.round_stage === 'showdown') {
+            g.current_turn_index = -1;
+            g.logs.push('Buka kartu fisik di meja! Pilih pemenang untuk bagi pot.');
+            return;
+        }
+
+        // Check if only <= 1 player can still bet
+        const bettable = r.players.filter(p => p.status === 'active' && p.chips > 0).length;
+        if (bettable <= 1) {
+            g.round_stage = 'showdown';
+            g.current_turn_index = -1;
+            g.logs.push('Semua pemain All-In! Langsung Showdown.');
+            return;
+        }
+
+        g.current_turn_index = getNextActivePlayer(g.dealer_index);
+    } else {
+        g.round_stage = 'showdown';
+        g.current_turn_index = -1;
+    }
+}
+
+// Execute Player Action (Offline)
+function executePlayerActionOffline(actionType, raiseAmt = 0) {
+    const r = appState.room;
+    const g = r.game;
+    const turnIdx = g.current_turn_index;
+    if (turnIdx === -1) return;
+
+    const player = r.players[turnIdx];
+    const highest = g.current_highest_bet;
+    const diff = highest - player.current_bet;
+
+    if (actionType === 'fold') {
+        player.status = 'folded';
+        g.logs.push(`${player.name} FOLD.`);
+        sound.playFold();
+
+        // Check if only 1 unfolded player remains
+        const activeUnfolded = r.players.filter(p => p.status === 'active' || p.status === 'all_in');
+        if (activeUnfolded.length <= 1) {
+            const winner = activeUnfolded[0];
+            let sweep = 0;
+            r.players.forEach(p => { sweep += p.current_bet; p.current_bet = 0; });
+            const totalWin = g.pot + sweep;
+            winner.chips += totalWin;
+            g.pot = 0;
+            g.current_round_pot = 0;
+            g.round_stage = 'hand_ended';
+            g.current_turn_index = -1;
+            g.winners = [{ player_id: winner.id, player_name: winner.name, win_amount: totalWin }];
+            g.logs.push(`🏆 Semua lawan FOLD! ${winner.name} memenangkan pot ${fmt(totalWin)} chip!`);
+            sound.playWinFanfare();
+            render();
+            return;
+        }
+    } else if (actionType === 'check') {
+        if (diff > 0) {
+            showToast(`Tidak bisa check, ada taruhan ${fmt(highest)}!`, 'warning');
+            return;
+        }
+        g.logs.push(`${player.name} CHECK.`);
+        sound.playCheckKnock();
+    } else if (actionType === 'call') {
+        const pay = Math.min(player.chips, diff);
+        player.chips -= pay;
+        player.current_bet += pay;
+        player.total_hand_bet += pay;
+        g.current_round_pot += pay;
+
+        if (player.chips === 0) {
+            player.status = 'all_in';
+            g.logs.push(`${player.name} CALL ALL-IN (${fmt(pay)} chip)!`);
+        } else {
+            g.logs.push(`${player.name} CALL (${fmt(pay)} chip).`);
+        }
+        sound.playClink();
+    } else if (actionType === 'raise') {
+        let add = raiseAmt - player.current_bet;
+        if (add > player.chips) {
+            add = player.chips;
+            raiseAmt = player.current_bet + add;
+        }
+        player.chips -= add;
+        player.current_bet += add;
+        player.total_hand_bet += add;
+        g.current_round_pot += add;
+        g.current_highest_bet = player.current_bet;
+        g.min_raise = player.current_bet + g.big_blind;
+        g.last_raiser_index = turnIdx;
+        g.acted_players = [player.id];
+
+        if (player.chips === 0) {
+            player.status = 'all_in';
+            g.logs.push(`🔥 ${player.name} RAISE ALL-IN ke ${fmt(player.current_bet)} chip!`);
+        } else {
+            g.logs.push(`${player.name} RAISE ke ${fmt(player.current_bet)} chip.`);
+        }
+        sound.playClink();
+        closeRaiseModal();
+    }
+
+    if (!g.acted_players.includes(player.id)) {
+        g.acted_players.push(player.id);
+    }
+
+    // Check if betting round complete
+    const activeNonAllin = r.players.filter(p => p.status === 'active');
+    const allMatched = activeNonAllin.every(p => g.acted_players.includes(p.id) && p.current_bet === g.current_highest_bet);
+
+    if (allMatched || activeNonAllin.length <= 1) {
+        advanceBettingStage();
+    } else {
+        g.current_turn_index = getNextActivePlayer(turnIdx);
+        if (g.current_turn_index === -1) {
+            advanceBettingStage();
+        }
+    }
+
+    render();
+}
+
+// Settle Winner (Offline Showdown)
+function settleWinnerOffline() {
+    if (appState.selectedWinners.size === 0) {
+        showToast('Pilih minimal 1 pemenang kartu terbaik!', 'warning');
+        return;
+    }
+
+    const r = appState.room;
+    const g = r.game;
+
+    let sweep = 0;
+    r.players.forEach(p => { sweep += p.current_bet; p.current_bet = 0; });
+    const totalPot = g.pot + sweep;
+
+    const winnerIds = Array.from(appState.selectedWinners);
+    const count = winnerIds.length;
+    const split = Math.floor(totalPot / count);
+    let rem = totalPot % count;
+
+    g.winners = [];
+    winnerIds.forEach(id => {
+        const p = r.players.find(x => x.id === id);
+        if (p) {
+            let win = split;
+            if (rem > 0) { win += 1; rem--; }
+            p.chips += win;
+            g.winners.push({ player_id: p.id, player_name: p.name, win_amount: win });
+        }
+    });
+
+    g.pot = 0;
+    g.current_round_pot = 0;
+    g.round_stage = 'hand_ended';
+    g.current_turn_index = -1;
+
+    const names = g.winners.map(w => `${w.player_name} (+${fmt(w.win_amount)} chip)`).join(', ');
+    g.logs.push(`🎉 PEMENANG: ${names}! Pot dibagikan.`);
+    sound.playWinFanfare();
+
+    appState.selectedWinners.clear();
+    closeShowdownModal();
+    render();
+}
+
+// =========================================================
+// MODE 2: ONLINE (WEBRTC P2P + BOT BANDAR)
+// =========================================================
+
+function generateOnlineRoomCode() {
+    return 'PK-' + Math.floor(1000 + Math.random() * 9000);
+}
+
+function handleCreateOnlineRoom(e) {
+    e.preventDefault();
+    sound.init();
+
+    const hostName = document.getElementById('onlineHostName').value.trim() || 'Host';
+    const startingChips = parseInt(document.getElementById('onlineStartingChips').value) || 5000;
+    const initialSB = parseInt(document.getElementById('onlineInitialSB').value) || 20;
+    const blindRule = document.getElementById('onlineBlindRule').value || 'every_round';
+    const roomCode = generateOnlineRoomCode();
+
+    const hostPlayerId = 'p_host_' + Math.random().toString(36).substr(2, 6);
+
+    appState.room = {
+        mode: 'online',
+        code: roomCode,
+        deck: [],
+        community_cards: [],
+        settings: {
+            starting_chips: startingChips,
+            initial_sb: initialSB,
+            initial_bb: initialSB * 2,
+            blind_rule: blindRule,
+            blind_step: 10,
+            max_players: 6
+        },
+        game: {
+            hand_number: 0,
+            round_stage: 'waiting',
+            small_blind: initialSB,
+            big_blind: initialSB * 2,
+            pot: 0,
+            current_round_pot: 0,
+            current_highest_bet: 0,
+            min_raise: initialSB * 2,
+            dealer_index: -1,
+            sb_index: -1,
+            bb_index: -1,
+            current_turn_index: -1,
+            logs: [`Room Online ${roomCode} dibuat oleh ${hostName}. Bot Bandar siap mengocok kartu!`],
+            winners: []
+        },
+        players: [
+            {
+                id: hostPlayerId,
+                name: hostName,
+                seat: 0,
+                chips: startingChips,
+                current_bet: 0,
+                total_hand_bet: 0,
+                status: 'active',
+                is_host: true,
+                avatar: AVATARS[0],
+                hole_cards: []
+            }
+        ]
+    };
+
+    appState.myPlayerId = hostPlayerId;
+    appState.isHost = true;
+
+    initPeerHost(roomCode);
+
+    const url = new URL(window.location.href);
+    url.searchParams.set('room', roomCode);
+    url.searchParams.set('mode', 'online');
+    window.history.replaceState({}, '', url.toString());
+
+    render();
+    showToast(`Room Online ${roomCode} berhasil dibuat! Bagikan link/QR ke teman.`, 'success');
+}
+
+function initPeerHost(roomCode) {
+    if (typeof Peer === 'undefined') {
+        showToast('Library WebRTC belum termuat. Cek koneksi internet!', 'error');
+        return;
+    }
+
+    const peerId = 'pokerchips-' + roomCode.replace(/[^A-Z0-9]/gi, '');
+    try {
+        appState.peer = new Peer(peerId);
+    } catch (err) {
+        appState.peer = new Peer();
+    }
+
+    appState.peer.on('open', id => {
+        console.log('Peer Host Ready with ID:', id);
+    });
+
+    appState.peer.on('connection', conn => {
+        appState.connections.push(conn);
+
+        conn.on('data', data => {
+            handleHostIncomingMessage(conn, data);
+        });
+
+        conn.on('close', () => {
+            appState.connections = appState.connections.filter(c => c !== conn);
+        });
+    });
+}
+
+function handleHostIncomingMessage(conn, data) {
+    if (data.type === 'JOIN') {
+        const newId = 'p_' + Math.random().toString(36).substr(2, 6);
+        const seat = appState.room.players.length;
+        const newPlayer = {
+            id: newId,
+            name: data.playerName || 'Pemain ' + (seat + 1),
+            seat: seat,
+            chips: appState.room.settings.starting_chips,
+            current_bet: 0,
+            total_hand_bet: 0,
+            status: 'active',
+            is_host: false,
+            avatar: AVATARS[seat % AVATARS.length],
+            hole_cards: []
+        };
+        appState.room.players.push(newPlayer);
+        appState.room.game.logs.push(`${newPlayer.name} bergabung ke meja online!`);
+
+        // Send welcome back to this peer
+        conn.send({
+            type: 'WELCOME',
+            playerId: newId,
+            room: getSanitizedRoomForPlayer(newId)
+        });
+
+        broadcastOnlineState();
+        render();
+    } else if (data.type === 'ACTION') {
+        // Player executes action
+        executeOnlineAction(data.playerId, data.action, data.amount);
+    }
+}
+
+function getSanitizedRoomForPlayer(playerId) {
+    const clone = JSON.parse(JSON.stringify(appState.room));
+    // Hide other players' hole cards unless showdown
+    if (clone.game.round_stage !== 'showdown' && clone.game.round_stage !== 'hand_ended') {
+        clone.players.forEach(p => {
+            if (p.id !== playerId) {
+                p.hole_cards = p.hole_cards ? p.hole_cards.map(() => ({ hidden: true })) : [];
+            }
+        });
+    }
+    return clone;
+}
+
+function broadcastOnlineState() {
+    if (!appState.isHost) return;
+    appState.connections.forEach(conn => {
+        if (conn && conn.open) {
+            // Find which player this conn belongs to
+            conn.send({
+                type: 'STATE_UPDATE',
+                room: appState.room // Client can mask cards
+            });
+        }
+    });
+}
+
+// Bot Bandar: Deal Cards & Start Online Hand
+function startOnlineGame() {
+    if (appState.room.players.length < 2) {
+        showToast('Minimal butuh 2 pemain untuk bermain online!', 'warning');
+        return;
+    }
+
+    const r = appState.room;
+    const g = r.game;
+    g.hand_number += 1;
+
+    // 1. Bot Bandar Shuffles Standard 52-Card Deck
+    r.deck = shuffleDeck(createDeck());
+    r.community_cards = [];
+
+    // 2. Bot Bandar Deals 2 Hole Cards to each active player
+    r.players.forEach(p => {
+        if (p.chips > 0) {
+            p.status = 'active';
+            p.current_bet = 0;
+            p.total_hand_bet = 0;
+            p.hole_cards = [r.deck.pop(), r.deck.pop()];
+        } else {
+            p.status = 'busted';
+            p.hole_cards = [];
+        }
+    });
+
+    // 3. Post Blinds & Set Positions
+    const [sbAmt, bbAmt] = calculateBlinds(r.settings.initial_sb, g.hand_number, r.settings.blind_rule, 10);
+    g.small_blind = sbAmt;
+    g.big_blind = bbAmt;
+
+    const n = r.players.length;
+    g.dealer_index = (g.dealer_index + 1) % n;
+    while (r.players[g.dealer_index].status === 'busted') {
+        g.dealer_index = (g.dealer_index + 1) % n;
+    }
+
+    g.sb_index = getNextActivePlayer(g.dealer_index);
+    g.bb_index = getNextActivePlayer(g.sb_index);
+
+    const sbP = r.players[g.sb_index];
+    const actualSB = Math.min(sbP.chips, sbAmt);
+    sbP.chips -= actualSB;
+    sbP.current_bet = actualSB;
+    sbP.total_hand_bet = actualSB;
+
+    const bbP = r.players[g.bb_index];
+    const actualBB = Math.min(bbP.chips, bbAmt);
+    bbP.chips -= actualBB;
+    bbP.current_bet = actualBB;
+    bbP.total_hand_bet = actualBB;
+
+    g.pot = 0;
+    g.current_round_pot = actualSB + actualBB;
+    g.current_highest_bet = Math.max(actualSB, actualBB);
+    g.min_raise = g.current_highest_bet + bbAmt;
+    g.round_stage = 'preflop';
+    g.current_turn_index = getNextActivePlayer(g.bb_index);
+    g.last_raiser_index = g.bb_index;
+    g.acted_players = [];
+    g.winners = [];
+
+    g.logs.push(`🤖 Bot Bandar: Kartu dibagikan! Putaran #${g.hand_number} Pre-Flop dimulai.`);
+    sound.playClink();
+
+    broadcastOnlineState();
+    render();
+}
+
+function advanceOnlineStage() {
+    const r = appState.room;
+    const g = r.game;
+
+    let sweep = 0;
+    r.players.forEach(p => { sweep += p.current_bet; p.current_bet = 0; });
+    g.pot += sweep;
+    g.current_round_pot = 0;
+    g.current_highest_bet = 0;
+    g.min_raise = g.big_blind;
+    g.acted_players = [];
+
+    if (g.round_stage === 'preflop') {
+        // FLOP: Deal 3 community cards
+        r.deck.pop(); // Burn card
+        r.community_cards = [r.deck.pop(), r.deck.pop(), r.deck.pop()];
+        g.round_stage = 'flop';
+        g.logs.push('🤖 Bot Bandar membuka FLOP (3 kartu meja).');
+    } else if (g.round_stage === 'flop') {
+        // TURN: Deal 1 community card
+        r.deck.pop(); // Burn card
+        r.community_cards.push(r.deck.pop());
+        g.round_stage = 'turn';
+        g.logs.push('🤖 Bot Bandar membuka TURN (kartu ke-4 meja).');
+    } else if (g.round_stage === 'turn') {
+        // RIVER: Deal 1 community card
+        r.deck.pop(); // Burn card
+        r.community_cards.push(r.deck.pop());
+        g.round_stage = 'river';
+        g.logs.push('🤖 Bot Bandar membuka RIVER (kartu ke-5 meja).');
+    } else if (g.round_stage === 'river') {
+        // SHOWDOWN: Bot Bandar Evaluates Hands Automatically!
+        resolveOnlineShowdown();
+        return;
+    }
+
+    g.current_turn_index = getNextActivePlayer(g.dealer_index);
+    broadcastOnlineState();
+}
+
+function resolveOnlineShowdown() {
+    const r = appState.room;
+    const g = r.game;
+    g.round_stage = 'showdown';
+    g.current_turn_index = -1;
+
+    let sweep = 0;
+    r.players.forEach(p => { sweep += p.current_bet; p.current_bet = 0; });
+    const totalPot = g.pot + sweep;
+
+    // Evaluate hand for each active player
+    const eligible = r.players.filter(p => p.status === 'active' || p.status === 'all_in');
+    eligible.forEach(p => {
+        const all7 = [...p.hole_cards, ...r.community_cards];
+        p.evaluatedHand = evaluate7Cards(all7);
+    });
+
+    // Find highest score
+    eligible.sort((a, b) => b.evaluatedHand.score - a.evaluatedHand.score);
+    const bestScore = eligible[0].evaluatedHand.score;
+    const winners = eligible.filter(p => p.evaluatedHand.score === bestScore);
+
+    const split = Math.floor(totalPot / winners.length);
+    g.winners = [];
+    winners.forEach(w => {
+        w.chips += split;
+        g.winners.push({
+            player_id: w.id,
+            player_name: w.name,
+            win_amount: split,
+            hand_desc: w.evaluatedHand.rankName
+        });
+    });
+
+    g.pot = 0;
+    g.current_round_pot = 0;
+    g.round_stage = 'hand_ended';
+
+    const winnerSummary = g.winners.map(w => `${w.player_name} [${w.hand_desc}] (+${fmt(w.win_amount)} chip)`).join(', ');
+    g.logs.push(`🏆 Bot Bandar: PEMENANG adalah ${winnerSummary}!`);
+    sound.playWinFanfare();
+
+    broadcastOnlineState();
+    render();
+}
+
+function executeOnlineAction(playerId, actionType, raiseAmt) {
+    const r = appState.room;
+    const g = r.game;
+    const turnPlayer = r.players[g.current_turn_index];
+    if (!turnPlayer || turnPlayer.id !== playerId) return;
+
+    const highest = g.current_highest_bet;
+    const diff = highest - turnPlayer.current_bet;
+
+    if (actionType === 'fold') {
+        turnPlayer.status = 'folded';
+        g.logs.push(`${turnPlayer.name} FOLD.`);
+        sound.playFold();
+
+        const activeUnfolded = r.players.filter(p => p.status === 'active' || p.status === 'all_in');
+        if (activeUnfolded.length <= 1) {
+            const winner = activeUnfolded[0];
+            let sweep = 0;
+            r.players.forEach(p => { sweep += p.current_bet; p.current_bet = 0; });
+            const totalWin = g.pot + sweep;
+            winner.chips += totalWin;
+            g.pot = 0;
+            g.current_round_pot = 0;
+            g.round_stage = 'hand_ended';
+            g.current_turn_index = -1;
+            g.winners = [{ player_id: winner.id, player_name: winner.name, win_amount: totalWin, hand_desc: 'Semua Lawan Fold' }];
+            g.logs.push(`🏆 ${winner.name} menang pot ${fmt(totalWin)} chip!`);
+            sound.playWinFanfare();
+            broadcastOnlineState();
+            render();
+            return;
+        }
+    } else if (actionType === 'check') {
+        if (diff > 0) return;
+        g.logs.push(`${turnPlayer.name} CHECK.`);
+        sound.playCheckKnock();
+    } else if (actionType === 'call') {
+        const pay = Math.min(turnPlayer.chips, diff);
+        turnPlayer.chips -= pay;
+        turnPlayer.current_bet += pay;
+        turnPlayer.total_hand_bet += pay;
+        g.current_round_pot += pay;
+        if (turnPlayer.chips === 0) turnPlayer.status = 'all_in';
+        g.logs.push(`${turnPlayer.name} CALL (${fmt(pay)} chip).`);
+        sound.playClink();
+    } else if (actionType === 'raise') {
+        let add = raiseAmt - turnPlayer.current_bet;
+        if (add > turnPlayer.chips) add = turnPlayer.chips;
+        turnPlayer.chips -= add;
+        turnPlayer.current_bet += add;
+        turnPlayer.total_hand_bet += add;
+        g.current_round_pot += add;
+        g.current_highest_bet = turnPlayer.current_bet;
+        g.min_raise = turnPlayer.current_bet + g.big_blind;
+        g.acted_players = [turnPlayer.id];
+        g.logs.push(`${turnPlayer.name} RAISE ke ${fmt(turnPlayer.current_bet)} chip.`);
+        sound.playClink();
+        closeRaiseModal();
+    }
+
+    if (!g.acted_players.includes(turnPlayer.id)) {
+        g.acted_players.push(turnPlayer.id);
+    }
+
+    const activeNonAllin = r.players.filter(p => p.status === 'active');
+    const allMatched = activeNonAllin.every(p => g.acted_players.includes(p.id) && p.current_bet === g.current_highest_bet);
+
+    if (allMatched || activeNonAllin.length <= 1) {
+        advanceOnlineStage();
+    } else {
+        g.current_turn_index = getNextActivePlayer(g.current_turn_index);
+    }
+
+    broadcastOnlineState();
+    render();
+}
+
+function handleJoinOnlineRoom(e) {
+    e.preventDefault();
+    sound.init();
+
+    const roomCode = document.getElementById('onlineJoinCode').value.trim().toUpperCase();
+    const playerName = document.getElementById('onlineJoinName').value.trim() || 'Pemain';
+
+    if (!roomCode) {
+        showToast('Masukkan kode room online!', 'warning');
+        return;
+    }
+
+    const peerId = 'pokerchips-' + roomCode.replace(/[^A-Z0-9]/gi, '');
+    appState.peer = new Peer();
+
+    appState.peer.on('open', myId => {
+        console.log('Client Peer Ready, connecting to host:', peerId);
+        const conn = appState.peer.connect(peerId);
+        appState.hostConn = conn;
+
+        conn.on('open', () => {
+            conn.send({ type: 'JOIN', playerName: playerName });
+        });
+
+        conn.on('data', data => {
+            if (data.type === 'WELCOME') {
+                appState.myPlayerId = data.playerId;
+                appState.isHost = false;
+                appState.room = data.room;
+                render();
+                showToast(`Berhasil bergabung ke Meja Online ${roomCode}!`, 'success');
+            } else if (data.type === 'STATE_UPDATE') {
+                appState.room = data.room;
+                render();
+            }
+        });
+
+        conn.on('error', err => {
+            console.error('Peer connection error:', err);
+            showToast('Gagal terhubung ke Host. Pastikan kode room benar!', 'error');
+        });
+    });
+}
+
+// User Action Trigger from UI
+function triggerPlayerAction(actionType, amt = 0) {
+    if (appState.mode === 'offline') {
+        executePlayerActionOffline(actionType, amt);
+    } else {
+        if (appState.isHost) {
+            executeOnlineAction(appState.myPlayerId, actionType, amt);
+        } else if (appState.hostConn && appState.hostConn.open) {
+            appState.hostConn.send({
+                type: 'ACTION',
+                playerId: appState.myPlayerId,
+                action: actionType,
+                amount: amt
+            });
+            closeRaiseModal();
+        }
+    }
+}
+
+// =========================================================
+// UI RENDERERS & MODALS
+// =========================================================
+
+function render() {
+    const viewLobby = document.getElementById('viewLobby');
+    const viewWaiting = document.getElementById('viewWaiting');
+    const viewGame = document.getElementById('viewGame');
+
+    if (!appState.room) {
+        viewLobby.classList.remove('hidden');
+        viewWaiting.classList.add('hidden');
+        viewGame.classList.add('hidden');
+        renderOfflinePlayerTags();
+        return;
+    }
+
+    viewLobby.classList.add('hidden');
+
+    if (appState.room.game.round_stage === 'waiting') {
+        viewWaiting.classList.remove('hidden');
+        viewGame.classList.add('hidden');
+        renderWaitingRoom();
+    } else {
+        viewWaiting.classList.add('hidden');
+        viewGame.classList.remove('hidden');
+        renderGameTable();
+    }
+}
+
+function renderWaitingRoom() {
+    const r = appState.room;
+    document.getElementById('waitRoomCode').innerText = r.code;
+    document.getElementById('waitPlayerCount').innerText = `${r.players.length}/${r.settings.max_players}`;
+    document.getElementById('waitStartingChips').innerText = fmt(r.settings.starting_chips);
+    document.getElementById('waitBlinds').innerText = `SB ${fmt(r.settings.initial_sb)} / BB ${fmt(r.settings.initial_bb)}`;
+
+    const playerList = document.getElementById('waitPlayerList');
+    playerList.innerHTML = r.players.map((p, idx) => `
+        <div class="player-row">
+            <div style="display: flex; align-items: center;">
+                <span class="player-avatar-box">${p.avatar}</span>
+                <div>
+                    <div class="player-meta-name">
+                        <span>${p.name}</span>
+                        ${p.is_host ? '<span class="tag-badge tag-host">HOST</span>' : ''}
+                        ${p.id === appState.myPlayerId ? '<span class="tag-badge tag-you">ANDA</span>' : ''}
+                    </div>
+                    <div class="player-meta-sub mono">Seat #${idx + 1} &bull; ${fmt(p.chips)} Chip</div>
+                </div>
+            </div>
+            <div class="active-dot-green"></div>
+        </div>
+    `).join('');
+
+    const hostActionArea = document.getElementById('waitHostControls');
+    if (appState.isHost) {
+        const canStart = r.players.length >= 2;
+        hostActionArea.innerHTML = `
+            <button onclick="startOnlineGame()" 
+                    ${!canStart ? 'disabled' : ''} 
+                    class="btn-start-game">
+                ${canStart ? '🚀 Mulai Permainan (Bot Bandar Kocok Kartu)' : '⏳ Menunggu Minimal 2 Pemain...'}
+            </button>
+        `;
+    } else {
+        hostActionArea.innerHTML = `
+            <div class="waiting-turn-box">
+                Menunggu Host (${r.players.find(p => p.is_host)?.name || 'Host'}) memulai permainan...
+            </div>
+        `;
+    }
+}
+
+function renderGameTable() {
+    const r = appState.room;
+    const g = r.game;
+    const isOnline = r.mode === 'online';
+
+    // Header Info
+    document.getElementById('gameHandNum').innerText = `Putaran #${g.hand_number}`;
+    document.getElementById('gameBlinds').innerText = `SB ${fmt(g.small_blind)} / BB ${fmt(g.big_blind)}`;
+    
+    // Stage Badge
+    const stageBadge = document.getElementById('gameStageBadge');
+    stageBadge.innerText = (g.round_stage || 'PRE-FLOP').toUpperCase();
+
+    // Pot Numbers
+    const totalPot = (g.pot || 0) + (g.current_round_pot || 0);
+    document.getElementById('mainPotAmount').innerText = fmt(totalPot);
+    document.getElementById('roundPotAmount').innerText = fmt(g.current_round_pot);
+
+    // Community Cards Rack for Online Mode (Bot Bandar)
+    const commCardsRack = document.getElementById('communityCardsRack');
+    if (isOnline) {
+        commCardsRack.classList.remove('hidden');
+        commCardsRack.innerHTML = [0, 1, 2, 3, 4].map(idx => {
+            const card = r.community_cards[idx];
+            if (card) {
+                return `
+                    <div class="card-item ${card.color}">
+                        <div>${card.label}</div>
+                        <div style="font-size: 16px; align-self: center;">${card.symbol}</div>
+                        <div style="align-self: flex-end;">${card.label}</div>
+                    </div>
+                `;
+            }
+            return `<div class="card-item placeholder"></div>`;
+        }).join('');
+    } else {
+        commCardsRack.classList.add('hidden');
+    }
+
+    // Render Seats
+    const seatsContainer = document.getElementById('tableSeatsContainer');
+    seatsContainer.innerHTML = r.players.map((p, idx) => {
+        const isTurn = g.current_turn_index === idx && g.round_stage !== 'showdown' && g.round_stage !== 'hand_ended';
+        const isDealer = g.dealer_index === idx;
+        const isSB = g.sb_index === idx;
+        const isBB = g.bb_index === idx;
+        const isMe = p.id === appState.myPlayerId;
+
+        let statusClass = '';
+        let statusBadge = '';
+        if (p.status === 'folded') {
+            statusClass = 'folded';
+            statusBadge = '<span class="tag-badge" style="background:#334155; color:#94a3b8;">FOLD</span>';
+        } else if (p.status === 'all_in') {
+            statusClass = 'all-in';
+            statusBadge = '<span class="tag-badge" style="background:#be123c; color:#fecdd3;">ALL-IN</span>';
+        } else if (p.status === 'busted') {
+            statusClass = 'folded';
+            statusBadge = '<span class="tag-badge" style="background:#450a0a; color:#fca5a5;">BUSTED</span>';
+        }
+
+        // Render Hole Cards if in Online mode
+        let holeCardsHtml = '';
+        if (isOnline && p.hole_cards && p.hole_cards.length > 0) {
+            holeCardsHtml = `
+                <div class="hole-cards-container">
+                    ${p.hole_cards.map(c => {
+                        if (c.hidden) {
+                            return `<div class="card-item" style="background: #1e293b; border-color: #475569; justify-content: center; align-items: center; color: #64748b; font-size: 16px;">🂠</div>`;
+                        }
+                        return `
+                            <div class="card-item ${c.color}">
+                                <div>${c.label}</div>
+                                <div style="font-size: 14px; align-self: center;">${c.symbol}</div>
+                                <div style="align-self: flex-end;">${c.label}</div>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+            `;
+        }
+
+        return `
+            <div class="seat-card ${statusClass} ${isTurn ? 'active-turn' : ''}">
+                <div class="dealer-badges-pos">
+                    ${isDealer ? '<span class="chip-token-badge token-d" title="Dealer Button">D</span>' : ''}
+                    ${isSB ? '<span class="chip-token-badge token-sb" title="Small Blind">SB</span>' : ''}
+                    ${isBB ? '<span class="chip-token-badge token-bb" title="Big Blind">BB</span>' : ''}
+                </div>
+
+                <div class="seat-inner">
+                    <span class="seat-avatar">${p.avatar}</span>
+                    <div style="min-width: 0; flex: 1;">
+                        <div style="display: flex; align-items: center; gap: 6px;">
+                            <span class="seat-name ${isMe ? 'is-me' : ''}">${p.name}</span>
+                            ${statusBadge}
+                        </div>
+                        <div class="seat-chips mono">${fmt(p.chips)} Chip</div>
+                        ${holeCardsHtml}
+                    </div>
+                </div>
+
+                ${p.current_bet > 0 ? `
+                    <div class="current-bet-row">
+                        <span style="color: var(--text-dim);">Taruhan:</span>
+                        <span class="bet-pill mono">${fmt(p.current_bet)}</span>
+                    </div>
+                ` : ''}
+            </div>
+        `;
+    }).join('');
+
+    // Recent Ticker
+    const logsEl = document.getElementById('gameRecentLog');
+    if (g.logs && g.logs.length > 0) {
+        logsEl.innerText = g.logs[g.logs.length - 1];
+    }
+
+    renderActionDock();
+}
+
+function renderActionDock() {
+    const dock = document.getElementById('gameActionBar');
+    const r = appState.room;
+    const g = r.game;
+    const isOffline = r.mode === 'offline';
+
+    // Hand Ended State
+    if (g.round_stage === 'hand_ended') {
+        const winText = g.winners?.map(w => `${w.player_name} ${w.hand_desc ? `(${w.hand_desc})` : ''} (+${fmt(w.win_amount)} Chip)`).join(', ') || 'Pemenang ditentukan';
+        dock.innerHTML = `
+            <div class="hand-ended-box">
+                <div style="display: flex; align-items: center; gap: 10px; color: var(--gold);">
+                    <span style="font-size: 26px;">🏆</span>
+                    <div>
+                        <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--gold); letter-spacing: 1px;">Pemenang Putaran Ini</div>
+                        <div style="font-size: 15px; font-weight: 800; color: white;">${winText}</div>
+                    </div>
+                </div>
+                ${(isOffline || appState.isHost) ? `
+                    <button onclick="${isOffline ? 'initNextHandOffline()' : 'startOnlineGame()'}" class="btn-submit btn-gold" style="width: auto; padding: 12px 24px; margin: 0;">
+                        <span>Lanjut Putaran Berikutnya</span>
+                        <span>&rarr;</span>
+                    </button>
+                ` : `<div style="font-size: 13px; color: var(--text-muted);">Menunggu Host memulai putaran baru...</div>`}
+            </div>
+        `;
+        return;
+    }
+
+    // Showdown Pending (Offline Only - Manual Winner Selection)
+    if (g.round_stage === 'showdown' && isOffline) {
+        dock.innerHTML = `
+            <div class="hand-ended-box">
+                <div style="font-size: 13px; color: var(--text-main);">
+                    <strong style="color: var(--gold);">Tahap Showdown:</strong> Buka kartu fisik di meja! Tentukan siapa yang memiliki kombinasi kartu terbaik.
+                </div>
+                <button onclick="openShowdownModal()" class="btn-submit btn-gold" style="width: auto; padding: 12px 24px; margin: 0;">
+                    👑 Pilih Pemenang & Bagi Pot
+                </button>
+            </div>
+        `;
+        return;
+    }
+
+    // Turn Control
+    const turnPlayer = r.players[g.current_turn_index];
+    if (!turnPlayer) {
+        dock.innerHTML = `<div class="waiting-turn-box">Menunggu putaran dimulai...</div>`;
+        return;
+    }
+
+    // In Offline mode: Anyone can click on behalf of the turn player!
+    // In Online mode: Only the turn player can click!
+    const isMyTurn = isOffline || (turnPlayer.id === appState.myPlayerId);
+
+    if (!isMyTurn) {
+        dock.innerHTML = `
+            <div class="waiting-turn-box">
+                <span class="dot-pulse"></span>
+                <span>Menunggu giliran <strong style="color: white;">${turnPlayer.name}</strong> bertindak di HP-nya...</span>
+            </div>
+        `;
+        return;
+    }
+
+    const highest = g.current_highest_bet || 0;
+    const diff = highest - turnPlayer.current_bet;
+    const canCheck = diff === 0;
+    const callAmt = Math.min(turnPlayer.chips, diff);
+    const canRaise = turnPlayer.chips > diff;
+
+    dock.innerHTML = `
+        <div class="turn-banner-box">
+            <div class="turn-header-info">
+                <span class="turn-indicator-text">
+                    <span class="dot-pulse"></span>
+                    GILIRAN: ${turnPlayer.name.toUpperCase()}
+                </span>
+                <span class="mono" style="color: var(--text-muted);">Stack: ${fmt(turnPlayer.chips)} Chip</span>
+            </div>
+
+            <div class="actions-btn-grid">
+                <!-- FOLD -->
+                <button onclick="triggerPlayerAction('fold')" class="btn-poker-action btn-act-fold">
+                    <span>FOLD</span>
+                </button>
+
+                <!-- CHECK OR CALL -->
+                ${canCheck ? `
+                    <button onclick="triggerPlayerAction('check')" class="btn-poker-action btn-act-check">
+                        <span>CHECK</span>
+                    </button>
+                ` : `
+                    <button onclick="triggerPlayerAction('call')" class="btn-poker-action btn-act-call">
+                        <span>CALL</span>
+                        <span class="btn-action-subtext mono">${fmt(callAmt)}</span>
+                    </button>
+                `}
+
+                <!-- RAISE -->
+                <button onclick="openRaiseModal()" 
+                        ${!canRaise ? 'disabled style="opacity: 0.4; cursor: not-allowed;"' : ''} 
+                        class="btn-poker-action btn-act-raise">
+                    <span>RAISE</span>
+                    <span class="btn-action-subtext mono">${canRaise ? 'Ubah Taruhan' : 'All-In Only'}</span>
+                </button>
+            </div>
+        </div>
+    `;
+}
+
+// Raise Modal
+function openRaiseModal() {
+    const r = appState.room;
+    if (!r) return;
+    const g = r.game;
+    const turnPlayer = r.players[g.current_turn_index];
+    if (!turnPlayer) return;
+
+    const highest = g.current_highest_bet || 0;
+    const minRaise = g.min_raise || (highest + g.big_blind);
+    const maxRaise = turnPlayer.current_bet + turnPlayer.chips;
+
+    const initVal = Math.min(maxRaise, Math.max(minRaise, highest + g.big_blind));
+    appState.activeRaiseAmount = initVal;
+
+    const slider = document.getElementById('raiseSlider');
+    slider.min = minRaise;
+    slider.max = maxRaise;
+    slider.value = initVal;
+
+    updateRaiseDisplay(initVal);
+    document.getElementById('raiseModal').classList.remove('hidden');
+}
+
+function closeRaiseModal() {
+    document.getElementById('raiseModal').classList.add('hidden');
+}
+
+function onSliderRaiseChange(val) {
+    updateRaiseDisplay(parseInt(val));
+}
+
+function setQuickRaise(type) {
+    const r = appState.room;
+    const g = r.game;
+    const p = r.players[g.current_turn_index];
+    if (!p) return;
+
+    const highest = g.current_highest_bet || 0;
+    const pot = (g.pot || 0) + (g.current_round_pot || 0);
+    const maxChips = p.current_bet + p.chips;
+    let target = 0;
+
+    if (type === 'min') target = g.min_raise;
+    else if (type === '2x') target = highest * 2;
+    else if (type === '3x') target = highest * 3;
+    else if (type === 'half_pot') target = highest + Math.floor(pot / 2);
+    else if (type === 'pot') target = highest + pot;
+    else if (type === 'all_in') target = maxChips;
+
+    target = Math.max(g.min_raise, Math.min(maxChips, target));
+    document.getElementById('raiseSlider').value = target;
+    updateRaiseDisplay(target);
+}
+
+function updateRaiseDisplay(amt) {
+    appState.activeRaiseAmount = amt;
+    const p = appState.room?.players[appState.room.game.current_turn_index];
+    const add = amt - (p ? p.current_bet : 0);
+
+    document.getElementById('raiseTargetDisplay').innerText = `${fmt(amt)} Chip`;
+    document.getElementById('raiseCostDisplay').innerText = `+${fmt(add)} Chip dari stack`;
+}
+
+function confirmRaise() {
+    triggerPlayerAction('raise', appState.activeRaiseAmount);
+}
+
+// Showdown Modal (Offline)
+function openShowdownModal() {
+    appState.selectedWinners.clear();
+    renderShowdownModal();
+    document.getElementById('showdownModal').classList.remove('hidden');
+}
+
+function closeShowdownModal() {
+    document.getElementById('showdownModal').classList.add('hidden');
+}
+
+function toggleWinnerSelection(id) {
+    if (appState.selectedWinners.has(id)) appState.selectedWinners.delete(id);
+    else appState.selectedWinners.add(id);
+    renderShowdownModal();
+}
+
+function renderShowdownModal() {
+    const listEl = document.getElementById('showdownPlayersList');
+    if (!listEl || !appState.room) return;
+
+    const potTotal = (appState.room.game.pot || 0) + (appState.room.game.current_round_pot || 0);
+    document.getElementById('showdownPotText').innerText = `${fmt(potTotal)} Chip`;
+
+    const eligible = appState.room.players.filter(p => p.status === 'active' || p.status === 'all_in');
+    listEl.innerHTML = eligible.map(p => {
+        const isSel = appState.selectedWinners.has(p.id);
+        return `
+            <div onclick="toggleWinnerSelection('${p.id}')" class="winner-item ${isSel ? 'selected' : ''}">
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <span style="font-size: 24px;">${p.avatar}</span>
+                    <div>
+                        <div style="font-weight: 800; font-size: 14px;">${p.name}</div>
+                        <div style="font-size: 11px; color: var(--text-dim);">Total commit: ${fmt(p.total_hand_bet)} chip</div>
+                    </div>
+                </div>
+                <div class="check-circle">${isSel ? '✓' : ''}</div>
+            </div>
+        `;
+    }).join('');
+}
+
+// Rebuy Modal
+function openRebuyModal() {
+    const listEl = document.getElementById('rebuyPlayersList');
+    if (!listEl || !appState.room) return;
+
+    listEl.innerHTML = appState.room.players.map(p => `
+        <div style="background: var(--bg-card-subtle); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 12px 14px; display: flex; align-items: center; justify-content: space-between;">
+            <div style="display: flex; align-items: center; gap: 10px;">
+                <span style="font-size: 24px;">${p.avatar}</span>
+                <div>
+                    <div style="font-weight: 800; font-size: 13px;">${p.name}</div>
+                    <div class="mono" style="font-size: 11px; color: var(--gold); font-weight: 700;">${fmt(p.chips)} Chip</div>
+                </div>
+            </div>
+            <div style="display: flex; gap: 6px;">
+                <button onclick="executeRebuy('${p.id}', 1000)" class="btn-preset" style="padding: 6px 10px;">+1K</button>
+                <button onclick="executeRebuy('${p.id}', ${appState.room.settings.starting_chips})" class="btn-preset" style="background: rgba(245,158,11,0.2); border-color: rgba(245,158,11,0.4); color: var(--gold); padding: 6px 10px;">+Reset</button>
+            </div>
+        </div>
+    `).join('');
+
+    document.getElementById('rebuyModal').classList.remove('hidden');
+}
+
+function closeRebuyModal() {
+    document.getElementById('rebuyModal').classList.add('hidden');
+}
+
+function executeRebuy(playerId, amt) {
+    const p = appState.room?.players.find(x => x.id === playerId);
+    if (p) {
+        p.chips += amt;
+        if (p.status === 'busted') p.status = 'active';
+        appState.room.game.logs.push(`💰 Rebuy: ${p.name} mendapatkan ${fmt(amt)} chip baru!`);
+        sound.playClink();
+        openRebuyModal();
+        render();
+    }
+}
+
+function copyRoomLink() {
+    if (!appState.room) return;
+    const url = new URL(window.location.href);
+    url.searchParams.set('room', appState.room.code);
+    url.searchParams.set('mode', appState.room.mode);
+    navigator.clipboard.writeText(url.toString()).then(() => {
+        showToast('Link room berhasil disalin!', 'success');
+        sound.playClink();
+    }).catch(() => {
+        prompt('Salin link room:', url.toString());
+    });
+}
+
+function showQRModal() {
+    if (!appState.room) return;
+    const url = new URL(window.location.href);
+    url.searchParams.set('room', appState.room.code);
+    url.searchParams.set('mode', appState.room.mode);
+    const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(url.toString())}&margin=10`;
+
+    document.getElementById('qrImage').src = qrUrl;
+    document.getElementById('qrRoomText').innerText = appState.room.code;
+    document.getElementById('qrModal').classList.remove('hidden');
+}
+
+function closeQRModal() {
+    document.getElementById('qrModal').classList.add('hidden');
+}
+
+function leaveRoom() {
+    if (confirm('Keluar dari permainan saat ini?')) {
+        if (appState.peer) {
+            try { appState.peer.destroy(); } catch (e) {}
+        }
+        appState.room = null;
+        const url = new URL(window.location.href);
+        url.searchParams.delete('room');
+        url.searchParams.delete('mode');
+        window.history.replaceState({}, '', url.toString());
+        render();
+    }
+}
+
+// Check URL Params on load
+window.addEventListener('DOMContentLoaded', () => {
+    const params = new URLSearchParams(window.location.search);
+    const roomParam = params.get('room');
+    const modeParam = params.get('mode');
+
+    if (modeParam === 'online') {
+        switchMode('online');
+        if (roomParam) {
+            const codeInput = document.getElementById('onlineJoinCode');
+            if (codeInput) codeInput.value = roomParam.toUpperCase();
+        }
+    } else {
+        switchMode('offline');
+    }
+
+    render();
+});

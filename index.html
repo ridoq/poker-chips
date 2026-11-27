@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Poker Chips Companion - Meja Chip & Bot Bandar</title>
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+
+  <!-- Global Floating Toast Container -->
+  <div id="toastContainer" class="toast-container"></div>
+
+  <!-- Top Navigation Bar -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand-wrapper" onclick="render()">
+        <div class="brand-icon">♠</div>
+        <div>
+          <div class="brand-title">
+            <span>PokerChips</span>
+            <span class="badge-tag">Offline & Online</span>
+          </div>
+          <div class="brand-desc">Virtual chip stack & bot bandar otomatis</div>
+        </div>
+      </div>
+
+      <!-- Header Quick Actions -->
+      <div class="header-actions">
+        <button onclick="copyRoomLink()" class="btn-icon-nav" title="Salin Link Room">
+          <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path></svg>
+          <span>Salin Link</span>
+        </button>
+        <button onclick="showQRModal()" class="btn-icon-nav" title="Scan QR Code Meja">
+          <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"></path></svg>
+        </button>
+        <button onclick="openRebuyModal()" class="btn-icon-nav" title="Top-up / Rebuy Chip">
+          🪙
+        </button>
+        <button onclick="leaveRoom()" class="btn-icon-nav btn-danger-nav" title="Keluar Room">
+          ✕
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="app-container">
+
+    <!-- ======================================================== -->
+    <!-- VIEW 1: LOBBY & MODE SELECTOR -->
+    <!-- ======================================================== -->
+    <section id="viewLobby">
+      <div class="hero-intro">
+        <!-- Dual Mode Toggle -->
+        <div class="mode-toggle-bar">
+          <button id="tabOffline" onclick="switchMode('offline')" class="btn-mode-tab active">
+            <span>🎲 Mode Offline (Chip Meja)</span>
+          </button>
+          <button id="tabOnline" onclick="switchMode('online')" class="btn-mode-tab">
+            <span>🌐 Mode Online (Bot Bandar)</span>
+          </button>
+        </div>
+
+        <h1 class="hero-title">
+          Main Poker Santai, <span class="hero-gold">Chip Digital</span>
+        </h1>
+        <p class="hero-desc">
+          Bisa main kartu fisik di meja tongkrongan pakai 1 layar laptop/HP, atau main online bareng temen dengan bot bandar otomatis!
+        </p>
+      </div>
+
+      <!-- PANEL 1: MODE OFFLINE (COMPANION CHIP 1 LAYAR MEJA) -->
+      <div id="panelOffline" class="card-box" style="max-width: 620px; margin: 0 auto; width: 100%;">
+        <div class="card-header-bar">
+          <div class="card-icon-badge emerald">🎲</div>
+          <div>
+            <h2 class="card-title">Mode Offline (1 Layar Meja Tengah)</h2>
+            <p class="card-subtitle">Kartu remi fisik dipegang masing-masing pemain, chip & pot dikelola di sini</p>
+          </div>
+        </div>
+
+        <div>
+          <!-- Daftar Pemain di Meja -->
+          <div class="form-group">
+            <label class="form-label">Daftar Pemain di Meja (2 &ndash; 10 Orang)</label>
+            <div id="offlinePlayerTags" class="player-tags-container"></div>
+
+            <div style="display: flex; gap: 8px;">
+              <input type="text" id="offlinePlayerInput" placeholder="Tambah nama pemain..." class="form-input" onkeydown="if(event.key==='Enter'){event.preventDefault();addOfflinePlayer();}">
+              <button type="button" onclick="addOfflinePlayer()" class="btn-icon-nav" style="background: #1e293b; color: var(--gold); border-color: var(--border-color); white-space: nowrap; padding: 0 16px;">
+                + Tambah
+              </button>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Chip Awal / Orang</label>
+              <select id="offlineStartingChips" class="form-select">
+                <option value="1000">1.000 Chip</option>
+                <option value="2500">2.500 Chip</option>
+                <option value="5000" selected>5.000 Chip</option>
+                <option value="10000">10.000 Chip</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Bit Awal (SB)</label>
+              <select id="offlineInitialSB" class="form-select">
+                <option value="10">SB 10 (BB 20)</option>
+                <option value="20" selected>SB 20 (BB 40)</option>
+                <option value="50">SB 50 (BB 100)</option>
+                <option value="100">SB 100 (BB 200)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Kenaikan Bit</label>
+            <select id="offlineBlindRule" class="form-select">
+              <option value="every_round" selected>Tiap Putaran (+10)</option>
+              <option value="every_3_hands">Tiap 3 Putaran (x1.5)</option>
+              <option value="every_5_hands">Tiap 5 Putaran (x2)</option>
+              <option value="fixed">Tetap (Manual)</option>
+            </select>
+          </div>
+
+          <button onclick="startOfflineGame()" class="btn-submit btn-emerald" style="margin-top: 10px;">
+            <span>Mulai Main di Meja Ini</span>
+            <span>&rarr;</span>
+          </button>
+        </div>
+
+        <div class="tip-box" style="margin-top: 16px;">
+          <span>💡</span>
+          <span>Taruh laptop / tablet ini di tengah meja tongkrongan. Tombol aksi Check, Call, Raise, Fold tinggal dipencet pemain yang sedang dapat giliran!</span>
+        </div>
+      </div>
+
+      <!-- PANEL 2: MODE ONLINE (WEBRTC + BOT BANDAR) -->
+      <div id="panelOnline" class="grid-2 hidden">
+        <!-- Buat Room Online -->
+        <div class="card-box">
+          <div>
+            <div class="card-header-bar">
+              <div class="card-icon-badge gold">🤖</div>
+              <div>
+                <h2 class="card-title">Buat Room Online</h2>
+                <p class="card-subtitle">Host Meja + Bot Bandar otomatis kocok kartu</p>
+              </div>
+            </div>
+
+            <form onsubmit="handleCreateOnlineRoom(event)">
+              <div class="form-group">
+                <label class="form-label">Nama Anda (Host)</label>
+                <input type="text" id="onlineHostName" required placeholder="Contoh: Ridoo" value="Host" class="form-input">
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label">Chip Awal</label>
+                  <select id="onlineStartingChips" class="form-select">
+                    <option value="1000">1.000 Chip</option>
+                    <option value="2500">2.500 Chip</option>
+                    <option value="5000" selected>5.000 Chip</option>
+                    <option value="10000">10.000 Chip</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Bit Awal (SB)</label>
+                  <select id="onlineInitialSB" class="form-select">
+                    <option value="10">SB 10 (BB 20)</option>
+                    <option value="20" selected>SB 20 (BB 40)</option>
+                    <option value="50">SB 50 (BB 100)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label">Kenaikan Bit</label>
+                <select id="onlineBlindRule" class="form-select">
+                  <option value="every_round" selected>Tiap Putaran (+10)</option>
+                  <option value="every_3_hands">Tiap 3 Putaran (x1.5)</option>
+                  <option value="fixed">Tetap</option>
+                </select>
+              </div>
+
+              <button type="submit" class="btn-submit btn-gold">
+                <span>Buat Room Online</span>
+                <span>&rarr;</span>
+              </button>
+            </form>
+          </div>
+
+          <div class="tip-box">
+            <span>🤖</span>
+            <span>Bot Bandar otomatis membagikan 2 kartu rahasia ke HP masing-masing dan 5 kartu meja (Flop, Turn, River)!</span>
+          </div>
+        </div>
+
+        <!-- Gabung Room Online -->
+        <div class="card-box">
+          <div>
+            <div class="card-header-bar">
+              <div class="card-icon-badge blue">📱</div>
+              <div>
+                <h2 class="card-title">Gabung Room Online</h2>
+                <p class="card-subtitle">Masuk lewat HP via kode room atau link teman</p>
+              </div>
+            </div>
+
+            <form onsubmit="handleJoinOnlineRoom(event)">
+              <div class="form-group">
+                <label class="form-label">Kode Room</label>
+                <input type="text" id="onlineJoinCode" required placeholder="Contoh: PK-7492" class="form-input mono" style="text-transform: uppercase; font-size: 16px; letter-spacing: 2px;">
+              </div>
+
+              <div class="form-group">
+                <label class="form-label">Nama Anda</label>
+                <input type="text" id="onlineJoinName" required placeholder="Masukkan nama panggilanmu" class="form-input">
+              </div>
+
+              <button type="submit" class="btn-submit btn-blue" style="margin-top: 24px;">
+                <span>Gabung ke Meja Online</span>
+                <span>&rarr;</span>
+              </button>
+            </form>
+          </div>
+
+          <div class="tip-box">
+            <span>🌐</span>
+            <span>Peer-to-Peer WebRTC langsung antar HP tanpa server perantara. Super cepat dan bebas delay!</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================== -->
+    <!-- VIEW 2: WAITING ROOM (ONLINE MODE ONLY) -->
+    <!-- ======================================================== -->
+    <section id="viewWaiting" class="hidden waiting-wrapper">
+      <div class="waiting-box">
+        <div class="waiting-status-pill">
+          <span class="dot-pulse"></span>
+          <span>Menunggu Pemain Bergabung</span>
+        </div>
+
+        <div class="room-code-display">
+          <span id="waitRoomCode" class="mono">PK-0000</span>
+          <button onclick="copyRoomLink()" class="btn-code-action" title="Salin Link Room">
+            <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+          </button>
+          <button onclick="showQRModal()" class="btn-code-action" title="Scan QR Code">
+            <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"></path></svg>
+          </button>
+        </div>
+
+        <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 16px;">
+          Bagikan link atau kode di atas ke teman-temanmu di meja!
+        </p>
+
+        <div class="specs-grid">
+          <div>
+            <div class="spec-title">Pemain</div>
+            <div id="waitPlayerCount" class="spec-val">0/6</div>
+          </div>
+          <div>
+            <div class="spec-title">Chip Awal</div>
+            <div id="waitStartingChips" class="spec-val mono" style="color: var(--gold);">5.000</div>
+          </div>
+          <div>
+            <div class="spec-title">Bit Awal</div>
+            <div id="waitBlinds" class="spec-val mono">SB 20 / BB 40</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="player-list-title">Daftar Pemain di Meja Online</div>
+      <div id="waitPlayerList" class="player-list-box"></div>
+
+      <div id="waitHostControls"></div>
+    </section>
+
+    <!-- ======================================================== -->
+    <!-- VIEW 3: GAME TABLE (POKER FELT & CHIP MANAGER) -->
+    <!-- ======================================================== -->
+    <section id="viewGame" class="hidden">
+      <!-- Table Header Bar -->
+      <div class="game-top-bar">
+        <div style="display: flex; gap: 8px;">
+          <span id="gameHandNum" class="pill-info gold-text mono">Putaran #1</span>
+          <span id="gameBlinds" class="pill-info mono">SB 20 / BB 40</span>
+        </div>
+        <span id="gameStageBadge" class="stage-badge-pill">PRE-FLOP</span>
+      </div>
+
+      <!-- Poker Felt Surface -->
+      <div class="poker-felt">
+        <!-- Center Pot -->
+        <div class="felt-pot-center">
+          <div class="pot-label">TOTAL POT DI MEJA</div>
+          <div class="pot-number-row">
+            <span style="font-size: 28px;">🪙</span>
+            <span id="mainPotAmount" class="pot-number mono">0</span>
+            <span class="pot-currency">CHIP</span>
+          </div>
+          <div class="round-pot-chip mono">
+            <span>Taruhan Ronde Ini:</span>
+            <strong id="roundPotAmount">0</strong>
+          </div>
+
+          <!-- Community Cards (Online Mode with Bot Bandar) -->
+          <div id="communityCardsRack" class="community-cards-rack hidden"></div>
+        </div>
+
+        <!-- Seats Grid -->
+        <div id="tableSeatsContainer" class="seats-grid"></div>
+
+        <!-- Recent Ticker -->
+        <div class="recent-ticker-bar">
+          <span id="gameRecentLog" class="recent-ticker-pill">Meja dimulai. Selamat bermain!</span>
+        </div>
+      </div>
+
+      <!-- Bottom Action Dock -->
+      <div id="gameActionBar" class="action-dock"></div>
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="app-footer">
+    Poker Chips Companion &bull; Main kartu fisik dengan chip digital santai &bull; Bebas taruhan uang asli &bull; Siap Vercel
+  </footer>
+
+  <!-- ======================================================== -->
+  <!-- MODALS -->
+  <!-- ======================================================== -->
+
+  <!-- Modal: Raise Bet Custom Slider -->
+  <div id="raiseModal" class="modal-overlay hidden">
+    <div class="modal-content">
+      <div class="modal-header-bar">
+        <h3 class="modal-header-title">
+          <span>🔥</span>
+          <span>Tentukan Jumlah Raise</span>
+        </h3>
+        <button onclick="closeRaiseModal()" class="btn-close-modal">✕</button>
+      </div>
+
+      <div class="raise-display-box">
+        <div style="font-size: 11px; color: var(--text-muted);">Total Taruhan Baru Anda</div>
+        <div id="raiseTargetDisplay" class="raise-amount-big mono">0 Chip</div>
+        <div id="raiseCostDisplay" class="raise-sub-cost mono">+0 Chip dari stack</div>
+      </div>
+
+      <input type="range" id="raiseSlider" min="0" max="1000" step="10" oninput="onSliderRaiseChange(this.value)" class="slider-bar">
+
+      <div class="presets-grid">
+        <button onclick="setQuickRaise('min')" class="btn-preset">Min (+BB)</button>
+        <button onclick="setQuickRaise('2x')" class="btn-preset">2x Bet</button>
+        <button onclick="setQuickRaise('3x')" class="btn-preset">3x Bet</button>
+        <button onclick="setQuickRaise('half_pot')" class="btn-preset">1/2 Pot</button>
+        <button onclick="setQuickRaise('pot')" class="btn-preset">Full Pot</button>
+        <button onclick="setQuickRaise('all_in')" class="btn-preset all-in">ALL-IN</button>
+      </div>
+
+      <button onclick="confirmRaise()" class="btn-submit btn-gold">
+        Konfirmasi Raise Sekarang
+      </button>
+    </div>
+  </div>
+
+  <!-- Modal: Showdown Winner Selection (Offline Mode) -->
+  <div id="showdownModal" class="modal-overlay hidden">
+    <div class="modal-content">
+      <div class="modal-header-bar">
+        <h3 class="modal-header-title">
+          <span>👑</span>
+          <span>Pilih Pemenang Showdown</span>
+        </h3>
+        <button onclick="closeShowdownModal()" class="btn-close-modal">✕</button>
+      </div>
+
+      <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 14px; line-height: 1.4;">
+        Buka kartu fisik di meja tongkrongan. Pilih pemain dengan kombinasi kartu terbaik (bisa pilih lebih dari satu jika split pot).
+      </p>
+
+      <div style="display: flex; justify-content: space-between; align-items: center; background: var(--bg-card-subtle); padding: 10px 14px; border-radius: var(--radius-md); border: 1px solid var(--border-color); margin-bottom: 14px;">
+        <span style="font-size: 12px; color: var(--text-muted);">Total Pot Diperebutkan:</span>
+        <span id="showdownPotText" class="mono" style="font-weight: 800; color: var(--gold); font-size: 16px;">0 Chip</span>
+      </div>
+
+      <div id="showdownPlayersList" class="winner-select-list"></div>
+
+      <button onclick="settleWinnerOffline()" class="btn-submit btn-gold">
+        Bagi Pot ke Pemenang Terpilih
+      </button>
+    </div>
+  </div>
+
+  <!-- Modal: Rebuy / Top-up -->
+  <div id="rebuyModal" class="modal-overlay hidden">
+    <div class="modal-content">
+      <div class="modal-header-bar">
+        <h3 class="modal-header-title">
+          <span>🪙</span>
+          <span>Isi Ulang / Rebuy Chip</span>
+        </h3>
+        <button onclick="closeRebuyModal()" class="btn-close-modal">✕</button>
+      </div>
+
+      <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 14px; line-height: 1.4;">
+        Ada temen yang kehabisan chip (busted)? Kasih chip tambahan biar bisa lanjut seru-seruan bareng!
+      </p>
+
+      <div id="rebuyPlayersList" style="display: flex; flex-direction: column; gap: 10px; max-height: 260px; overflow-y: auto;"></div>
+    </div>
+  </div>
+
+  <!-- Modal: QR Code Meja -->
+  <div id="qrModal" class="modal-overlay hidden">
+    <div class="modal-content" style="text-align: center; max-width: 360px;">
+      <button onclick="closeQRModal()" class="btn-close-modal" style="position: absolute; top: 16px; right: 16px;">✕</button>
+
+      <h3 style="font-size: 17px; font-weight: 800; margin-bottom: 4px;">Scan untuk Masuk Meja</h3>
+      <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 16px;">Buka kamera HP teman dan scan QR berikut:</p>
+
+      <div style="background: white; padding: 12px; border-radius: 16px; display: inline-block; margin-bottom: 14px; box-shadow: 0 8px 24px rgba(0,0,0,0.4);">
+        <img id="qrImage" src="" alt="QR Code Room" style="width: 200px; height: 200px; display: block;">
+      </div>
+
+      <div id="qrRoomText" class="mono" style="font-size: 24px; font-weight: 900; color: var(--gold); letter-spacing: 3px; margin-bottom: 14px;">
+        PK-0000
+      </div>
+
+      <button onclick="copyRoomLink()" class="btn-submit" style="background: #1e293b; color: white;">
+        Salin Tautan Room
+      </button>
+    </div>
+  </div>
+
+  <!-- External PeerJS Library for WebRTC (Zero backend required) -->
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <!-- Poker Evaluator Script for Bot Bandar -->
+  <script src="assets/js/poker-evaluator.js"></script>
+  <!-- Application Core Script -->
+  <script src="assets/js/app.js"></script>
+</body>
+</html>
