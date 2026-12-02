@@ -1595,3 +1595,14 @@ window.addEventListener('DOMContentLoaded', () => {
 
     render();
 });
+
+// Card Rank Guide Modal
+function openCardRankModal() {
+    const modal = document.getElementById('cardRankModal');
+    if (modal) modal.classList.remove('hidden');
+}
+
+function closeCardRankModal() {
+    const modal = document.getElementById('cardRankModal');
+    if (modal) modal.classList.add('hidden');
+}

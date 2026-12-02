@@ -27,6 +27,10 @@
 
       <!-- Header Quick Actions -->
       <div class="header-actions">
+        <button onclick="openCardRankModal()" class="btn-icon-nav" title="Panduan Urutan Kartu Poker (Card Rank)">
+          <span>🏆</span>
+          <span class="hide-xs">Card Rank</span>
+        </button>
         <button onclick="copyRoomLink()" class="btn-icon-nav" title="Salin Link Room">
           <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path></svg>
           <span>Salin Link</span>
@@ -339,6 +343,31 @@
   <!-- ======================================================== -->
   <!-- MODALS -->
   <!-- ======================================================== -->
+
+  <!-- Modal: Card Rank Guide -->
+  <div id="cardRankModal" class="modal-overlay hidden" onclick="if(event.target===this) closeCardRankModal()">
+    <div class="modal-content card-rank-modal">
+      <div class="modal-header">
+        <div>
+          <h3 style="margin:0; font-size:17px; color:var(--gold);">🏆 Panduan Urutan Kartu Poker (Card Rank)</h3>
+          <p style="margin:4px 0 0; font-size:12px; color:var(--text-muted);">Dari kombinasi tertinggi (#1) hingga terendah (#10)</p>
+        </div>
+        <button onclick="closeCardRankModal()" class="btn-close-modal" aria-label="Tutup">&times;</button>
+      </div>
+      <div class="card-rank-list">
+        <div class="rank-row"><span class="rank-num">#1</span><div class="rank-info"><strong>Royal Flush</strong><small>10, J, Q, K, A dengan simbol (suit) sama</small></div><div class="rank-cards"><span>10♠</span><span>J♠</span><span>Q♠</span><span>K♠</span><span>A♠</span></div></div>
+        <div class="rank-row"><span class="rank-num">#2</span><div class="rank-info"><strong>Straight Flush</strong><small>5 kartu berurutan dengan simbol sama</small></div><div class="rank-cards"><span>5♥</span><span>6♥</span><span>7♥</span><span>8♥</span><span>9♥</span></div></div>
+        <div class="rank-row"><span class="rank-num">#3</span><div class="rank-info"><strong>Four of a Kind</strong><small>4 kartu dengan angka/nilai yang sama</small></div><div class="rank-cards"><span>Q♠</span><span>Q♥</span><span>Q♦</span><span>Q♣</span><span>4♠</span></div></div>
+        <div class="rank-row"><span class="rank-num">#4</span><div class="rank-info"><strong>Full House</strong><small>Three of a Kind + One Pair</small></div><div class="rank-cards"><span>K♠</span><span>K♥</span><span>K♦</span><span>9♣</span><span>9♠</span></div></div>
+        <div class="rank-row"><span class="rank-num">#5</span><div class="rank-info"><strong>Flush</strong><small>5 kartu dengan simbol sama (tidak berurutan)</small></div><div class="rank-cards"><span>2♦</span><span>5♦</span><span>8♦</span><span>J♦</span><span>A♦</span></div></div>
+        <div class="rank-row"><span class="rank-num">#6</span><div class="rank-info"><strong>Straight</strong><small>5 kartu berurutan dengan simbol berbeda</small></div><div class="rank-cards"><span>4♣</span><span>5♠</span><span>6♥</span><span>7♦</span><span>8♣</span></div></div>
+        <div class="rank-row"><span class="rank-num">#7</span><div class="rank-info"><strong>Three of a Kind</strong><small>3 kartu dengan angka/nilai yang sama</small></div><div class="rank-cards"><span>7♠</span><span>7♥</span><span>7♦</span><span>K♣</span><span>2♠</span></div></div>
+        <div class="rank-row"><span class="rank-num">#8</span><div class="rank-info"><strong>Two Pair</strong><small>2 pasang kartu dengan angka sama</small></div><div class="rank-cards"><span>J♠</span><span>J♦</span><span>4♥</span><span>4♣</span><span>A♠</span></div></div>
+        <div class="rank-row"><span class="rank-num">#9</span><div class="rank-info"><strong>One Pair</strong><small>1 pasang kartu dengan angka sama</small></div><div class="rank-cards"><span>10♥</span><span>10♣</span><span>A♠</span><span>6♦</span><span>3♣</span></div></div>
+        <div class="rank-row"><span class="rank-num">#10</span><div class="rank-info"><strong>High Card</strong><small>Tidak ada kombinasi, kartu tertinggi menang</small></div><div class="rank-cards"><span>A♠</span><span>J♦</span><span>8♣</span><span>5♥</span><span>2♠</span></div></div>
+      </div>
+    </div>
+  </div>
 
   <!-- Modal: Raise Bet Custom Slider -->
   <div id="raiseModal" class="modal-overlay hidden">

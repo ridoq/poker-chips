@@ -1147,3 +1147,127 @@ body {
     box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45), inset 0 0 10px rgba(251, 191, 36, 0.12);
     animation: mysteryCardDeal 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
+
+/* Card Rank Guide Modal & Mobile Responsiveness */
+.card-rank-modal {
+    max-width: 620px;
+    width: 94%;
+    max-height: 85vh;
+    display: flex;
+    flex-direction: column;
+}
+
+.modal-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+}
+
+.btn-close-modal {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: var(--text-main);
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.card-rank-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    overflow-y: auto;
+    padding-right: 4px;
+}
+
+.rank-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    background: rgba(15, 23, 42, 0.65);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 10px;
+}
+
+.rank-num {
+    font-weight: 800;
+    font-size: 13px;
+    color: var(--gold);
+    min-width: 28px;
+}
+
+.rank-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.rank-info strong {
+    font-size: 13px;
+    color: #fff;
+}
+
+.rank-info small {
+    font-size: 11px;
+    color: var(--text-muted);
+}
+
+.rank-cards {
+    display: flex;
+    gap: 4px;
+    flex-shrink: 0;
+}
+
+.rank-cards span {
+    background: #f8fafc;
+    color: #0f172a;
+    font-weight: 800;
+    font-size: 11px;
+    padding: 3px 5px;
+    border-radius: 5px;
+    min-width: 24px;
+    text-align: center;
+}
+
+@media (max-width: 640px) {
+    .hide-xs {
+        display: none;
+    }
+    .rank-row {
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+    .rank-cards {
+        width: 100%;
+        justify-content: flex-start;
+        padding-left: 38px;
+    }
+    .poker-felt {
+        padding: 18px 12px;
+        min-height: 220px;
+    }
+    .community-cards-rack {
+        gap: 6px;
+    }
+    .card-item {
+        width: 44px;
+        height: 62px;
+        font-size: 11px;
+    }
+    .seats-grid {
+        grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+        gap: 8px;
+    }
+    .action-dock {
+        padding: 10px;
+    }
+}
