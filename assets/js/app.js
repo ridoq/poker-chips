@@ -148,6 +148,10 @@ const appState = {
     peer: null,
     connections: [], // Host stores connection to each client
     hostConn: null,  // Client stores connection to host
+    isLeaving: false,
+    hostKeepaliveInterval: null,
+    clientReconnectTimer: null,
+    clientInGameRetries: 0,
 
     // UI state
     selectedWinners: new Set(),
@@ -165,6 +169,80 @@ const appState = {
     autoNextCountdownInterval: null,
     localAutoNextTarget: 0
 };
+
+// Shared PeerJS config with redundant STUN + Open Relay TURN (UDP/TCP 80 & 443)
+// so devices behind cellular CGNAT / Symmetric NAT / strict Wi-Fi still connect.
+const PEER_OPTIONS = {
+    debug: 1,
+    config: {
+        iceServers: [
+            { urls: 'stun:stun.l.google.com:19302' },
+            { urls: 'stun:stun1.l.google.com:19302' },
+            { urls: 'stun:stun2.l.google.com:19302' },
+            { urls: 'stun:openrelay.metered.ca:80' },
+            {
+                urls: 'turn:openrelay.metered.ca:80',
+                username: 'openrelayproject',
+                credential: 'openrelayproject'
+            },
+            {
+                urls: 'turn:openrelay.metered.ca:443',
+                username: 'openrelayproject',
+                credential: 'openrelayproject'
+            },
+            {
+                urls: 'turn:openrelay.metered.ca:443?transport=tcp',
+                username: 'openrelayproject',
+                credential: 'openrelayproject'
+            }
+        ],
+        iceCandidatePoolSize: 4
+    }
+};
+
+function createConfiguredPeer(peerId = null) {
+    return peerId ? new Peer(peerId, PEER_OPTIONS) : new Peer(PEER_OPTIONS);
+}
+
+function safeSendConn(conn, payload) {
+    if (!conn || !conn.open) return false;
+    try {
+        conn.send(payload);
+        return true;
+    } catch (err) {
+        console.warn('Peer send failed:', err);
+        return false;
+    }
+}
+
+function clearNetworkTimers() {
+    if (appState.hostKeepaliveInterval) {
+        clearInterval(appState.hostKeepaliveInterval);
+        appState.hostKeepaliveInterval = null;
+    }
+    if (appState.clientReconnectTimer) {
+        clearTimeout(appState.clientReconnectTimer);
+        appState.clientReconnectTimer = null;
+    }
+}
+
+function ensurePeerSignalingAlive() {
+    if (appState.isLeaving || !appState.room || appState.room.mode === 'offline') return;
+    if (appState.peer && !appState.peer.destroyed && appState.peer.disconnected) {
+        try {
+            appState.peer.reconnect();
+        } catch (err) {
+            console.warn('Peer signaling reconnect skipped:', err);
+        }
+    }
+}
+
+document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+        ensurePeerSignalingAlive();
+    }
+});
+window.addEventListener('online', ensurePeerSignalingAlive);
 
 function getClientUid() {
     let uid = localStorage.getItem('pokerchips_client_uid');
@@ -857,11 +935,13 @@ function handleCreateOnlineRoom(e) {
     const startingChips = parseInt(document.getElementById('onlineStartingChips').value) || 5000;
     const initialSB = parseInt(document.getElementById('onlineInitialSB').value) || 20;
     const blindRule = document.getElementById('onlineBlindRule').value || 'every_round';
+    const maxPlayers = Math.min(8, Math.max(2, parseInt(document.getElementById('onlineMaxPlayers')?.value, 10) || 8));
     const roomCode = generateOnlineRoomCode();
 
     const hostPlayerId = 'p_host_' + Math.random().toString(36).substr(2, 6);
 
     const roomMode = appState.mode === 'irl_p2p' ? 'irl_p2p' : 'online';
+    appState.isLeaving = false;
     appState.podiumShown = false;
     appState.unreadChats = 0;
     appState.lastChatCount = 0;
@@ -881,7 +961,8 @@ function handleCreateOnlineRoom(e) {
             initial_bb: initialSB * 2,
             blind_rule: blindRule,
             blind_step: 10,
-            max_players: 6
+            max_players: maxPlayers,
+            custom_max_players: true
         },
         game: {
             hand_number: 0,
@@ -937,6 +1018,9 @@ function initPeerHost(roomCode, retryCount = 0) {
         return;
     }
 
+    clearNetworkTimers();
+    appState.isLeaving = false;
+
     if (appState.peer) {
         try { appState.peer.destroy(); } catch (e) {}
         appState.peer = null;
@@ -944,24 +1028,54 @@ function initPeerHost(roomCode, retryCount = 0) {
     appState.connections = [];
 
     const peerId = 'pokerchips-' + roomCode.replace(/[^A-Z0-9]/gi, '');
+    let peer;
     try {
-        appState.peer = new Peer(peerId);
+        peer = createConfiguredPeer(peerId);
     } catch (err) {
-        appState.peer = new Peer();
+        peer = createConfiguredPeer();
     }
+    appState.peer = peer;
 
-    appState.peer.on('open', id => {
+    peer.on('open', id => {
+        if (appState.peer !== peer) return;
         console.log('Peer Host Ready with ID:', id);
     });
 
-    appState.peer.on('error', err => {
-        console.warn('Peer Host Error:', err.type);
-        if (err.type === 'unavailable-id' && retryCount < 6 && appState.room && appState.isHost) {
-            setTimeout(() => initPeerHost(roomCode, retryCount + 1), 1500);
+    peer.on('disconnected', () => {
+        if (appState.peer !== peer || appState.isLeaving) return;
+        if (appState.room && appState.isHost && !peer.destroyed) {
+            setTimeout(() => {
+                if (appState.peer === peer && !peer.destroyed && peer.disconnected && !appState.isLeaving) {
+                    try { peer.reconnect(); } catch (e) {}
+                }
+            }, 1000);
         }
     });
 
-    appState.peer.on('connection', conn => {
+    peer.on('error', err => {
+        if (appState.peer !== peer || appState.isLeaving) return;
+        console.warn('Peer Host Error:', err.type);
+        if (err.type === 'unavailable-id' && retryCount < 6 && appState.room && appState.isHost) {
+            setTimeout(() => {
+                if (appState.room && appState.isHost && !appState.isLeaving) {
+                    initPeerHost(roomCode, retryCount + 1);
+                }
+            }, 1500);
+        } else if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(err.type) && appState.room && appState.isHost) {
+            setTimeout(() => {
+                if (appState.peer === peer && !peer.destroyed && appState.room && appState.isHost && !appState.isLeaving) {
+                    if (peer.disconnected) {
+                        try { peer.reconnect(); } catch (e) {}
+                    } else if (retryCount < 6) {
+                        initPeerHost(roomCode, retryCount + 1);
+                    }
+                }
+            }, 2000);
+        }
+    });
+
+    peer.on('connection', conn => {
+        if (appState.peer !== peer) return;
         // Deduplicate connection by peer ID
         appState.connections = appState.connections.filter(c => c.peer !== conn.peer);
         appState.connections.push(conn);
@@ -973,7 +1087,21 @@ function initPeerHost(roomCode, retryCount = 0) {
         conn.on('close', () => {
             appState.connections = appState.connections.filter(c => c !== conn);
         });
+
+        conn.on('iceStateChanged', state => {
+            if (state === 'failed' || state === 'closed') {
+                appState.connections = appState.connections.filter(c => c !== conn);
+            }
+        });
     });
+
+    appState.hostKeepaliveInterval = setInterval(() => {
+        if (appState.room && appState.isHost && !appState.isLeaving) {
+            ensurePeerSignalingAlive();
+        } else {
+            clearNetworkTimers();
+        }
+    }, 12000);
 }
 
 function handleHostIncomingMessage(conn, data) {
@@ -997,7 +1125,7 @@ function handleHostIncomingMessage(conn, data) {
             existing.client_uid = clientUid;
             conn.playerId = existing.id;
 
-            conn.send({
+            safeSendConn(conn, {
                 type: 'WELCOME',
                 playerId: existing.id,
                 room: getSanitizedRoomForPlayer(existing.id)
@@ -1009,7 +1137,7 @@ function handleHostIncomingMessage(conn, data) {
         }
 
         if (appState.room.players.length >= appState.room.settings.max_players) {
-            conn.send({ type: 'ERROR', message: 'Room sudah penuh!' });
+            safeSendConn(conn, { type: 'ERROR', message: 'Room sudah penuh!' });
             return;
         }
 
@@ -1034,7 +1162,7 @@ function handleHostIncomingMessage(conn, data) {
         appState.room.game.logs.push(`${newPlayer.name} bergabung ke meja!`);
 
         // Send welcome back to this peer
-        conn.send({
+        safeSendConn(conn, {
             type: 'WELCOME',
             playerId: newId,
             room: getSanitizedRoomForPlayer(newId)
@@ -1085,12 +1213,10 @@ function getSanitizedRoomForPlayer(playerId) {
 function broadcastOnlineState() {
     if (!appState.isHost) return;
     appState.connections.forEach(conn => {
-        if (conn && conn.open) {
-            conn.send({
-                type: 'STATE_UPDATE',
-                room: getSanitizedRoomForPlayer(conn.playerId || '')
-            });
-        }
+        safeSendConn(conn, {
+            type: 'STATE_UPDATE',
+            room: getSanitizedRoomForPlayer(conn?.playerId || '')
+        });
     });
 }
 
@@ -1454,8 +1580,165 @@ function handleJoinOnlineRoom(e) {
     connectToRoomAsClient(roomCode, playerName, knownId, false, e.target.querySelector('button[type="submit"]'));
 }
 
-function connectToRoomAsClient(roomCode, playerName, knownPlayerId = '', isAutoReconnect = false, submitBtn = null) {
-    if (appState.isJoining || appState.room) {
+function handleClientIncomingMessage(data, ctx = {}) {
+    const { roomCode = '', isAutoReconnect = false, isInGameReconnect = false, onWelcome, onError } = ctx;
+    if (data.type === 'WELCOME') {
+        if (onWelcome) onWelcome();
+        appState.myPlayerId = data.playerId;
+        appState.isHost = false;
+        const incomingHand = data.room.game?.hand_number || 0;
+        if (!isInGameReconnect || incomingHand !== appState.lastTrackedHand) {
+            appState.lastTrackedHand = incomingHand;
+            appState.showMyCards = false;
+        }
+        appState.room = data.room;
+        appState.mode = data.room.mode || appState.mode;
+        if (!isInGameReconnect) {
+            appState.lastChatCount = (data.room.chats || []).length;
+            appState.unreadChats = 0;
+            appState.podiumShown = false;
+        }
+        syncClientAutoNextTarget(data.room);
+
+        const url = new URL(window.location.href);
+        url.searchParams.set('room', data.room.code);
+        url.searchParams.set('mode', data.room.mode);
+        window.history.replaceState({}, '', url.toString());
+
+        render();
+        if (isInGameReconnect) {
+            showToast(`Koneksi Meja ${roomCode} tersambung kembali!`, 'success');
+        } else {
+            showToast(isAutoReconnect ? `Sesi Meja ${roomCode} dipulihkan!` : `Berhasil bergabung ke Meja ${roomCode}!`, 'success');
+        }
+    } else if (data.type === 'ERROR') {
+        if (onError) onError();
+        showToast(data.message || 'Gagal masuk ke room!', 'error');
+    } else if (data.type === 'KICKED') {
+        appState.isLeaving = true;
+        clearAutoNextRoundTimers();
+        clearNetworkTimers();
+        clearSession();
+        if (appState.hostConn) { try { appState.hostConn.close(); } catch (e) {} appState.hostConn = null; }
+        if (appState.peer) { try { appState.peer.destroy(); } catch (e) {} appState.peer = null; }
+        appState.room = null;
+        if (onError) onError();
+        const url = new URL(window.location.href);
+        url.searchParams.delete('room');
+        url.searchParams.delete('mode');
+        window.history.replaceState({}, '', url.toString());
+        render();
+        showToast(data.message || 'Anda dikeluarkan dari meja oleh Host.', 'error');
+    } else if (data.type === 'STATE_UPDATE') {
+        const incomingHand = data.room?.game?.hand_number || 0;
+        if (incomingHand !== appState.lastTrackedHand) {
+            appState.lastTrackedHand = incomingHand;
+            appState.showMyCards = false;
+        }
+        syncClientAutoNextTarget(data.room);
+        appState.room = data.room;
+        render();
+    }
+}
+
+function scheduleClientInGameReconnect() {
+    if (appState.isLeaving || appState.isHost || !appState.room) return;
+    if (appState.clientInGameRetries >= 3) {
+        showToast('Koneksi ke Host terputus. Refresh halaman jika meja tidak merespons.', 'warning');
+        return;
+    }
+    appState.clientInGameRetries += 1;
+    if (appState.clientInGameRetries === 1) {
+        showToast('Koneksi ke Host terputus, mencoba menyambung ulang...', 'info');
+    }
+    clearTimeout(appState.clientReconnectTimer);
+    appState.clientReconnectTimer = setTimeout(() => {
+        if (appState.isLeaving || appState.isHost || !appState.room) return;
+        const r = appState.room;
+        const me = r.players.find(p => p.id === appState.myPlayerId);
+        const savedRoomCode = r.code;
+        const savedPlayerId = appState.myPlayerId;
+        const savedName = me ? me.name : 'Pemain';
+
+        if (appState.hostConn) { try { appState.hostConn.close(); } catch (e) {} appState.hostConn = null; }
+        if (appState.peer) { try { appState.peer.destroy(); } catch (e) {} appState.peer = null; }
+
+        const peer = createConfiguredPeer();
+        appState.peer = peer;
+        const peerId = 'pokerchips-' + savedRoomCode.replace(/[^A-Z0-9]/gi, '');
+        let done = false;
+
+        const retryTimeout = setTimeout(() => {
+            if (done || appState.peer !== peer) return;
+            done = true;
+            try { peer.destroy(); } catch (e) {}
+            if (appState.peer === peer) appState.peer = null;
+            scheduleClientInGameReconnect();
+        }, 12000);
+
+        peer.on('open', () => {
+            if (done || appState.peer !== peer || appState.isLeaving) return;
+            const conn = peer.connect(peerId, { reliable: true });
+            appState.hostConn = conn;
+            let sent = false;
+
+            conn.on('open', () => {
+                if (done || appState.peer !== peer || sent) return;
+                sent = true;
+                conn.send({
+                    type: 'JOIN',
+                    playerName: savedName,
+                    clientUid: getClientUid(),
+                    knownPlayerId: savedPlayerId
+                });
+            });
+            conn.on('data', data => {
+                if (appState.peer !== peer) return;
+                handleClientIncomingMessage(data, {
+                    roomCode: savedRoomCode,
+                    isAutoReconnect: true,
+                    isInGameReconnect: true,
+                    onWelcome: () => {
+                        done = true;
+                        clearTimeout(retryTimeout);
+                        appState.clientInGameRetries = 0;
+                    },
+                    onError: () => {
+                        done = true;
+                        clearTimeout(retryTimeout);
+                    }
+                });
+            });
+            conn.on('close', () => {
+                if (appState.peer === peer && !appState.isLeaving && !appState.isHost && appState.room) {
+                    clearTimeout(retryTimeout);
+                    scheduleClientInGameReconnect();
+                }
+            });
+            conn.on('error', () => {
+                if (appState.peer === peer && !done) {
+                    clearTimeout(retryTimeout);
+                    done = true;
+                    scheduleClientInGameReconnect();
+                }
+            });
+        });
+
+        peer.on('error', () => {
+            if (appState.peer === peer && !done) {
+                clearTimeout(retryTimeout);
+                done = true;
+                scheduleClientInGameReconnect();
+            }
+        });
+    }, 2000);
+}
+
+function connectToRoomAsClient(roomCode, playerName, knownPlayerId = '', isAutoReconnect = false, submitBtn = null, attempt = 0) {
+    if (attempt === 0 && (appState.isJoining || appState.room)) {
+        return;
+    }
+    if (attempt > 0 && (appState.room || appState.isLeaving)) {
         return;
     }
 
@@ -1464,45 +1747,83 @@ function connectToRoomAsClient(roomCode, playerName, knownPlayerId = '', isAutoR
         return;
     }
 
+    clearNetworkTimers();
+    appState.isLeaving = false;
     appState.isJoining = true;
-    if (submitBtn) submitBtn.disabled = true;
+
+    if (submitBtn) {
+        if (!submitBtn.dataset.origHtml) {
+            submitBtn.dataset.origHtml = submitBtn.innerHTML;
+        }
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = `<span>${attempt > 0 ? 'Mencoba Jalur Cadangan...' : 'Menghubungkan...'}</span>`;
+    }
 
     const resetJoinLock = () => {
         appState.isJoining = false;
-        if (submitBtn) submitBtn.disabled = false;
-    };
-
-    if (appState.hostConn) {
-        try { appState.hostConn.close(); } catch (err) {}
-        appState.hostConn = null;
-    }
-    if (appState.peer) {
-        try { appState.peer.destroy(); } catch (err) {}
-        appState.peer = null;
-    }
-
-    const peerId = 'pokerchips-' + roomCode.replace(/[^A-Z0-9]/gi, '');
-    appState.peer = new Peer();
-
-    const safetyTimeout = setTimeout(() => {
-        if (appState.isJoining && !appState.room) {
-            resetJoinLock();
-            if (isAutoReconnect) {
-                showToast(`Sesi Room ${roomCode} tidak terjangkau. Klik Gabung untuk coba lagi.`, 'warning');
-            } else {
-                showToast('Koneksi timeout. Pastikan kode room benar & Host online!', 'error');
+        if (submitBtn) {
+            submitBtn.disabled = false;
+            if (submitBtn.dataset.origHtml) {
+                submitBtn.innerHTML = submitBtn.dataset.origHtml;
             }
         }
-    }, 10000);
+    };
 
-    appState.peer.on('open', myId => {
-        console.log('Client Peer Ready, connecting to host:', peerId);
-        const conn = appState.peer.connect(peerId, { reliable: true });
+    const cleanupPendingPeer = () => {
+        if (appState.hostConn) {
+            try { appState.hostConn.close(); } catch (err) {}
+            appState.hostConn = null;
+        }
+        if (appState.peer) {
+            try { appState.peer.destroy(); } catch (err) {}
+            appState.peer = null;
+        }
+    };
+
+    cleanupPendingPeer();
+
+    const peerId = 'pokerchips-' + roomCode.replace(/[^A-Z0-9]/gi, '');
+    const peer = createConfiguredPeer();
+    appState.peer = peer;
+
+    let settled = false;
+    let hasReceivedWelcome = false;
+    const timeoutMs = attempt === 0 ? 11000 : 14000;
+
+    const safetyTimeout = setTimeout(() => {
+        if (settled || appState.peer !== peer) return;
+        const msg = isAutoReconnect
+            ? `Sesi Room ${roomCode} tidak terjangkau. Klik Gabung untuk coba lagi.`
+            : 'Koneksi timeout. Pastikan kode room benar, Host aktif, atau coba lagi!';
+        retryOrFail(msg, true);
+    }, timeoutMs);
+
+    function retryOrFail(errorMessage, allowRetry = true) {
+        if (settled || appState.peer !== peer) return;
+        settled = true;
+        clearTimeout(safetyTimeout);
+        cleanupPendingPeer();
+
+        if (allowRetry && attempt < 1 && !appState.room && !appState.isLeaving) {
+            appState.clientReconnectTimer = setTimeout(() => {
+                connectToRoomAsClient(roomCode, playerName, knownPlayerId, isAutoReconnect, submitBtn, attempt + 1);
+            }, 1200);
+            return;
+        }
+
+        resetJoinLock();
+        showToast(errorMessage, isAutoReconnect ? 'warning' : 'error');
+    }
+
+    peer.on('open', myId => {
+        if (settled || appState.peer !== peer) return;
+        console.log('Client Peer Ready, connecting to host:', peerId, 'attempt:', attempt + 1);
+        const conn = peer.connect(peerId, { reliable: true });
         appState.hostConn = conn;
         let hasSentJoin = false;
 
         conn.on('open', () => {
-            if (hasSentJoin) return;
+            if (settled || appState.peer !== peer || hasSentJoin) return;
             hasSentJoin = true;
             conn.send({
                 type: 'JOIN',
@@ -1512,72 +1833,70 @@ function connectToRoomAsClient(roomCode, playerName, knownPlayerId = '', isAutoR
             });
         });
 
+        conn.on('iceStateChanged', state => {
+            if (appState.peer !== peer) return;
+            if (!settled && !hasReceivedWelcome && state === 'failed') {
+                retryOrFail('Koneksi WebRTC gagal menembus NAT jaringan. Coba lagi!', true);
+            }
+        });
+
         conn.on('data', data => {
-            if (data.type === 'WELCOME') {
-                clearTimeout(safetyTimeout);
-                resetJoinLock();
-                appState.myPlayerId = data.playerId;
-                appState.isHost = false;
-                appState.room = data.room;
-                appState.mode = data.room.mode || appState.mode;
-                appState.lastTrackedHand = data.room.game?.hand_number || 0;
-                appState.showMyCards = false;
-                appState.lastChatCount = (data.room.chats || []).length;
-                appState.unreadChats = 0;
-                appState.podiumShown = false;
-                syncClientAutoNextTarget(data.room);
-
-                const url = new URL(window.location.href);
-                url.searchParams.set('room', data.room.code);
-                url.searchParams.set('mode', data.room.mode);
-                window.history.replaceState({}, '', url.toString());
-
-                render();
-                showToast(isAutoReconnect ? `Sesi Meja ${roomCode} dipulihkan!` : `Berhasil bergabung ke Meja ${roomCode}!`, 'success');
-            } else if (data.type === 'ERROR') {
-                clearTimeout(safetyTimeout);
-                resetJoinLock();
-                showToast(data.message || 'Gagal masuk ke room!', 'error');
-            } else if (data.type === 'KICKED') {
-                clearTimeout(safetyTimeout);
-                resetJoinLock();
-                clearAutoNextRoundTimers();
-                clearSession();
-                if (appState.hostConn) { try { appState.hostConn.close(); } catch (e) {} appState.hostConn = null; }
-                if (appState.peer) { try { appState.peer.destroy(); } catch (e) {} appState.peer = null; }
-                appState.room = null;
-                const url = new URL(window.location.href);
-                url.searchParams.delete('room');
-                url.searchParams.delete('mode');
-                window.history.replaceState({}, '', url.toString());
-                render();
-                showToast(data.message || 'Anda dikeluarkan dari meja oleh Host.', 'error');
-            } else if (data.type === 'STATE_UPDATE') {
-                const incomingHand = data.room?.game?.hand_number || 0;
-                if (incomingHand !== appState.lastTrackedHand) {
-                    appState.lastTrackedHand = incomingHand;
-                    appState.showMyCards = false;
+            if (appState.peer !== peer) return;
+            handleClientIncomingMessage(data, {
+                roomCode,
+                isAutoReconnect,
+                isInGameReconnect: false,
+                onWelcome: () => {
+                    settled = true;
+                    hasReceivedWelcome = true;
+                    appState.clientInGameRetries = 0;
+                    clearTimeout(safetyTimeout);
+                    resetJoinLock();
+                },
+                onError: () => {
+                    settled = true;
+                    clearTimeout(safetyTimeout);
+                    cleanupPendingPeer();
+                    resetJoinLock();
                 }
-                syncClientAutoNextTarget(data.room);
-                appState.room = data.room;
-                render();
+            });
+        });
+
+        conn.on('close', () => {
+            if (appState.peer !== peer) return;
+            if (!settled && !hasReceivedWelcome) {
+                retryOrFail('Koneksi terputus sebelum masuk meja.', true);
+                return;
+            }
+            if (appState.room && !appState.isHost && !appState.isLeaving) {
+                scheduleClientInGameReconnect();
             }
         });
 
         conn.on('error', err => {
-            clearTimeout(safetyTimeout);
-            resetJoinLock();
+            if (appState.peer !== peer) return;
             console.error('Peer connection error:', err);
-            showToast('Gagal terhubung ke Host. Pastikan kode room benar!', 'error');
+            if (!settled && !hasReceivedWelcome) {
+                retryOrFail('Gagal terhubung ke Host. Pastikan kode room benar!', true);
+            }
         });
     });
 
-    appState.peer.on('error', err => {
-        clearTimeout(safetyTimeout);
-        resetJoinLock();
+    peer.on('disconnected', () => {
+        if (appState.peer !== peer || appState.isLeaving) return;
+        if (appState.room && !appState.isHost && !peer.destroyed) {
+            try { peer.reconnect(); } catch (e) {}
+        }
+    });
+
+    peer.on('error', err => {
+        if (appState.peer !== peer) return;
         console.error('Peer error:', err);
-        if (!isAutoReconnect) {
-            showToast('Gagal menghubungkan PeerJS. Coba lagi!', 'error');
+        if (!settled && !hasReceivedWelcome) {
+            const msg = err.type === 'peer-unavailable'
+                ? `Room ${roomCode} tidak ditemukan atau Host sedang offline.`
+                : 'Gagal menghubungkan PeerJS. Coba lagi!';
+            retryOrFail(msg, true);
         }
     });
 }
@@ -2235,12 +2554,8 @@ function kickPlayer(playerId) {
     // Notify and close kicked client connection(s)
     appState.connections.forEach(conn => {
         if (conn && (conn.playerId === target.id || conn.peer === target.peer_id)) {
-            try {
-                if (conn.open) {
-                    conn.send({ type: 'KICKED', message: 'Anda telah dikeluarkan dari meja oleh Host.' });
-                }
-                setTimeout(() => { try { conn.close(); } catch (e) {} }, 100);
-            } catch (e) {}
+            safeSendConn(conn, { type: 'KICKED', message: 'Anda telah dikeluarkan dari meja oleh Host.' });
+            setTimeout(() => { try { conn.close(); } catch (e) {} }, 100);
         }
     });
     appState.connections = appState.connections.filter(c => c.playerId !== target.id && c.peer !== target.peer_id);
@@ -2305,7 +2620,9 @@ function kickPlayer(playerId) {
 
 function leaveRoom() {
     if (confirm('Keluar dari permainan saat ini?')) {
+        appState.isLeaving = true;
         clearAutoNextRoundTimers();
+        clearNetworkTimers();
         clearSession();
         if (appState.hostConn) {
             try { appState.hostConn.close(); } catch (e) {}
@@ -2317,6 +2634,7 @@ function leaveRoom() {
         }
         appState.connections = [];
         appState.isJoining = false;
+        appState.clientInGameRetries = 0;
         appState.unreadChats = 0;
         appState.lastChatCount = 0;
         appState.isChatOpen = false;
@@ -2350,7 +2668,11 @@ window.addEventListener('DOMContentLoaded', () => {
     // 1. Restore active session if matching room (or no conflicting room param)
     if (saved && (!roomParam || roomParam === saved.roomCode)) {
         if (saved.isHost && saved.roomSnapshot) {
+            appState.isLeaving = false;
             appState.room = saved.roomSnapshot;
+            if (appState.room.settings && !appState.room.settings.custom_max_players && (appState.room.settings.max_players || 0) < 8) {
+                appState.room.settings.max_players = 8;
+            }
             appState.myPlayerId = saved.playerId;
             appState.isHost = true;
             appState.mode = saved.mode || 'online';

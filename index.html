@@ -198,13 +198,23 @@
                 </div>
               </div>
 
-              <div class="form-group">
-                <label class="form-label">Kenaikan Bit</label>
-                <select id="onlineBlindRule" class="form-select">
-                  <option value="every_round" selected>Tiap Putaran (+10)</option>
-                  <option value="every_3_hands">Tiap 3 Putaran (x1.5)</option>
-                  <option value="fixed">Tetap</option>
-                </select>
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label">Kenaikan Bit</label>
+                  <select id="onlineBlindRule" class="form-select">
+                    <option value="every_round" selected>Tiap Putaran (+10)</option>
+                    <option value="every_3_hands">Tiap 3 Putaran (x1.5)</option>
+                    <option value="fixed">Tetap</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Maks. Pemain</label>
+                  <select id="onlineMaxPlayers" class="form-select">
+                    <option value="4">4 Pemain</option>
+                    <option value="6">6 Pemain</option>
+                    <option value="8" selected>8 Pemain</option>
+                  </select>
+                </div>
               </div>
 
               <button type="submit" class="btn-submit btn-gold">
@@ -286,7 +296,7 @@
         <div class="specs-grid">
           <div>
             <div class="spec-title">Pemain</div>
-            <div id="waitPlayerCount" class="spec-val">0/6</div>
+            <div id="waitPlayerCount" class="spec-val">0/8</div>
           </div>
           <div>
             <div class="spec-title">Chip Awal</div>
