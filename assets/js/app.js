@@ -1202,13 +1202,13 @@ function renderGameTable() {
         let statusBadge = '';
         if (p.status === 'folded') {
             statusClass = 'folded';
-            statusBadge = '<span class="tag-badge" style="background:#334155; color:#94a3b8;">FOLD</span>';
+            statusBadge = '<span class="tag-badge tag-folded">FOLD</span>';
         } else if (p.status === 'all_in') {
             statusClass = 'all-in';
-            statusBadge = '<span class="tag-badge" style="background:#be123c; color:#fecdd3;">ALL-IN</span>';
+            statusBadge = '<span class="tag-badge tag-allin">ALL-IN</span>';
         } else if (p.status === 'busted') {
             statusClass = 'folded';
-            statusBadge = '<span class="tag-badge" style="background:#450a0a; color:#fca5a5;">BUSTED</span>';
+            statusBadge = '<span class="tag-badge tag-busted">BUSTED</span>';
         }
 
         // Render Hole Cards if in Online mode
@@ -1218,7 +1218,7 @@ function renderGameTable() {
                 <div class="hole-cards-container">
                     ${p.hole_cards.map(c => {
                         if (c.hidden) {
-                            return `<div class="card-item" style="background: #1e293b; border-color: #475569; justify-content: center; align-items: center; color: #64748b; font-size: 16px;">🂠</div>`;
+                            return `<div class="card-item card-back">🂠</div>`;
                         }
                         return `
                             <div class="card-item ${c.color}">
@@ -1285,8 +1285,8 @@ function renderActionDock() {
                 <div style="display: flex; align-items: center; gap: 10px; color: var(--gold);">
                     <span style="font-size: 26px;">🏆</span>
                     <div>
-                        <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--gold); letter-spacing: 1px;">Pemenang Putaran Ini</div>
-                        <div style="font-size: 15px; font-weight: 800; color: white;">${winText}</div>
+                        <div style="font-size: 11px; font-weight: 600; text-transform: uppercase; color: var(--gold); letter-spacing: 0.06em;">Pemenang Putaran Ini</div>
+                        <div class="winner-names-text">${winText}</div>
                     </div>
                 </div>
                 ${(isOffline || appState.isHost) ? `
@@ -1332,7 +1332,7 @@ function renderActionDock() {
         dock.innerHTML = `
             <div class="waiting-turn-box">
                 <span class="dot-pulse"></span>
-                <span>Menunggu giliran <strong style="color: white;">${turnPlayer.name}</strong> bertindak di HP-nya...</span>
+                <span>Menunggu giliran <strong class="turn-wait-name">${turnPlayer.name}</strong> bertindak di HP-nya...</span>
             </div>
         `;
         return;
@@ -1510,7 +1510,7 @@ function openRebuyModal() {
             </div>
             <div style="display: flex; gap: 6px;">
                 <button onclick="executeRebuy('${p.id}', 1000)" class="btn-preset" style="padding: 6px 10px;">+1K</button>
-                <button onclick="executeRebuy('${p.id}', ${appState.room.settings.starting_chips})" class="btn-preset" style="background: rgba(245,158,11,0.2); border-color: rgba(245,158,11,0.4); color: var(--gold); padding: 6px 10px;">+Reset</button>
+                <button onclick="executeRebuy('${p.id}', ${appState.room.settings.starting_chips})" class="btn-preset btn-preset-reset" style="padding: 6px 10px;">+Reset</button>
             </div>
         </div>
     `).join('');
@@ -1583,8 +1583,8 @@ window.addEventListener('DOMContentLoaded', () => {
     const roomParam = params.get('room');
     const modeParam = params.get('mode');
 
-    if (modeParam === 'online') {
-        switchMode('online');
+    if (modeParam === 'online' || modeParam === 'irl_p2p') {
+        switchMode(modeParam);
         if (roomParam) {
             const codeInput = document.getElementById('onlineJoinCode');
             if (codeInput) codeInput.value = roomParam.toUpperCase();

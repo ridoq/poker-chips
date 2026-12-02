@@ -1,64 +1,83 @@
 /* ==========================================================================
-   PokerChips — Daylight Editorial & Precision Utility Light Theme
-   Inspired by Linear, Stripe Docs, and tactile casino ledger sheets.
+   PokerChips — Apple Design System (Light Mode)
+   Inspired by apple.com, macOS Sequoia & iOS 18 Human Interface Guidelines.
+   Clean frosted navigation, Apple #F5F5F7 canvas, #FFFFFF squircle cards,
+   SF Pro typography, Apple Blue (#0071E3) pill CTAs, and tabular numbers.
    ========================================================================== */
 
 :root {
-  --bg-canvas: #FAFAFA;
-  --bg-surface: #FFFFFF;
-  --bg-subtle: #F4F4F5;
-  --border-subtle: #E5E7EB;
-  --border-strong: #D1D5DB;
-  --text-main: #111827;
-  --text-muted: #6B7280;
-  --accent-primary: #0F766E;
-  --accent-primary-hover: #115E59;
-  --accent-crimson: #B91C1C;
-  --accent-amber: #B45309;
-  --gold: #B45309;
+  --bg-page: #F5F5F7;
+  --bg-card: #FFFFFF;
+  --bg-card-subtle: #F5F5F7;
+  --border-color: rgba(0, 0, 0, 0.08);
+  --border-strong: rgba(0, 0, 0, 0.16);
+  --text-main: #1D1D1F;
+  --text-muted: #6E6E73;
+  --text-dim: #86868B;
+
+  --apple-blue: #0071E3;
+  --apple-blue-hover: #0077ED;
+  --apple-green: #248A3D;
+  --apple-green-hover: #1E7533;
+  --apple-red: #D70015;
+  --apple-amber: #C93400;
+  --gold: #0071E3;
+  --gold-hover: #0077ED;
+  --emerald: #248A3D;
+  --emerald-hover: #1E7533;
+  --rose: #D70015;
+  --blue: #0071E3;
 }
 
 body {
-  background: var(--bg-canvas) !important;
+  background: var(--bg-page) !important;
   color: var(--text-main) !important;
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Inter", "Helvetica Neue", sans-serif !important;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 .mono,
 .pot-number,
 .seat-chips,
-.seat-bet-pill,
-.round-pot-chip strong {
-  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace !important;
+.bet-pill,
+.round-pot-chip strong,
+.raise-amount-big {
+  font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace !important;
   font-variant-numeric: tabular-nums;
 }
 
-/* Top Navbar */
-.top-navbar {
-  background: var(--bg-surface) !important;
-  border-bottom: 1px solid var(--border-subtle) !important;
-  backdrop-filter: none !important;
+/* =========================================================
+   APPLE TRANSLUCENT FROSTED NAVBAR
+   ========================================================= */
+.app-header {
+  background: rgba(251, 251, 253, 0.82) !important;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08) !important;
+  backdrop-filter: saturate(180%) blur(20px) !important;
+  -webkit-backdrop-filter: saturate(180%) blur(20px) !important;
   box-shadow: none !important;
 }
 
 .brand-icon {
-  background: var(--accent-primary) !important;
+  background: #1D1D1F !important;
   color: #FFFFFF !important;
+  border-radius: 10px !important;
   box-shadow: none !important;
-  border-radius: 8px !important;
+  font-weight: 600 !important;
 }
 
 .brand-title {
   color: var(--text-main) !important;
   font-weight: 600 !important;
+  letter-spacing: -0.015em !important;
 }
 
 .badge-tag {
-  background: #F0FDFA !important;
-  color: var(--accent-primary) !important;
-  border: 1px solid #CCFBF1 !important;
-  font-weight: 500 !important;
+  background: rgba(0, 113, 227, 0.09) !important;
+  color: var(--apple-blue) !important;
+  border: none !important;
+  font-weight: 600 !important;
+  border-radius: 980px !important;
 }
 
 .brand-desc {
@@ -66,141 +85,318 @@ body {
 }
 
 .btn-icon-nav {
-  background: var(--bg-surface) !important;
+  background: #FFFFFF !important;
   color: var(--text-main) !important;
-  border: 1px solid var(--border-subtle) !important;
-  box-shadow: none !important;
-  transition: background-color 150ms ease-out, border-color 150ms ease-out !important;
+  border: 1px solid rgba(0, 0, 0, 0.1) !important;
+  border-radius: 980px !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03) !important;
+  font-weight: 500 !important;
+  transition: background-color 140ms ease-out, border-color 140ms ease-out, transform 120ms ease-out !important;
 }
 
 .btn-icon-nav:hover {
-  background: var(--bg-subtle) !important;
-  border-color: var(--border-strong) !important;
+  background: #F5F5F7 !important;
+  border-color: rgba(0, 0, 0, 0.18) !important;
+}
+
+.btn-icon-nav:active {
+  transform: scale(0.97);
+}
+
+.btn-add-player {
+  background: #F5F5F7 !important;
+  color: var(--apple-blue) !important;
+  border: 1px solid rgba(0, 113, 227, 0.25) !important;
+}
+
+.btn-add-player:hover {
+  background: rgba(0, 113, 227, 0.08) !important;
 }
 
 .btn-danger-nav {
-  color: var(--accent-crimson) !important;
-  border-color: #FECACA !important;
-  background: #FEF2F2 !important;
+  color: var(--apple-red) !important;
+  background: rgba(215, 0, 21, 0.06) !important;
+  border-color: rgba(215, 0, 21, 0.18) !important;
 }
 
 .btn-danger-nav:hover {
-  background: #FEE2E2 !important;
+  background: rgba(215, 0, 21, 0.12) !important;
 }
 
-/* Mode Toggle & Lobby */
+/* =========================================================
+   APPLE HERO & iOS SEGMENTED CONTROL
+   ========================================================= */
+.hero-intro {
+  padding: 20px 0 28px !important;
+}
+
 .mode-toggle-bar {
-  background: var(--bg-subtle) !important;
-  border: 1px solid var(--border-subtle) !important;
+  background: rgba(118, 118, 128, 0.12) !important;
+  border: none !important;
+  border-radius: 980px !important;
   padding: 4px !important;
-  border-radius: 10px !important;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.04) !important;
 }
 
 .btn-mode-tab {
   color: var(--text-muted) !important;
   font-weight: 500 !important;
-  transition: all 150ms ease-out !important;
+  border-radius: 980px !important;
+  padding: 8px 16px !important;
+  font-size: 13px !important;
+  transition: color 140ms ease-out, background-color 140ms ease-out, box-shadow 140ms ease-out !important;
+}
+
+.btn-mode-tab:hover {
+  color: var(--text-main) !important;
 }
 
 .btn-mode-tab.active {
-  background: var(--bg-surface) !important;
+  background: #FFFFFF !important;
   color: var(--text-main) !important;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05) !important;
-  border: 1px solid var(--border-subtle) !important;
+  font-weight: 600 !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08), 0 1px 1px rgba(0, 0, 0, 0.04) !important;
 }
 
 .hero-title {
   color: var(--text-main) !important;
-  font-weight: 600 !important;
-  letter-spacing: -0.025em !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.03em !important;
+  line-height: 1.12 !important;
 }
 
 .hero-gold {
-  color: var(--accent-primary) !important;
   background: none !important;
-  -webkit-text-fill-color: var(--accent-primary) !important;
+  -webkit-text-fill-color: var(--apple-blue) !important;
+  color: var(--apple-blue) !important;
 }
 
 .hero-desc {
   color: var(--text-muted) !important;
+  font-size: 15px !important;
+  line-height: 1.5 !important;
 }
 
-/* Cards & Panels */
+/* =========================================================
+   APPLE SQUIRCLE CARDS & FORMS
+   ========================================================= */
 .card-box,
+.waiting-box,
 .modal-content {
-  background: var(--bg-surface) !important;
-  border: 1px solid var(--border-subtle) !important;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04) !important;
-  backdrop-filter: none !important;
+  background: #FFFFFF !important;
+  border: 1px solid rgba(0, 0, 0, 0.06) !important;
+  border-radius: 20px !important;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.02) !important;
   color: var(--text-main) !important;
+}
+
+.card-icon-badge {
+  border-radius: 12px !important;
+}
+
+.card-icon-badge.emerald {
+  background: rgba(36, 138, 61, 0.1) !important;
+  color: var(--apple-green) !important;
+}
+
+.card-icon-badge.gold {
+  background: rgba(201, 52, 0, 0.08) !important;
+  color: var(--apple-amber) !important;
+}
+
+.card-icon-badge.blue {
+  background: rgba(0, 113, 227, 0.1) !important;
+  color: var(--apple-blue) !important;
 }
 
 .card-title {
   color: var(--text-main) !important;
   font-weight: 600 !important;
+  letter-spacing: -0.015em !important;
+}
+
+.card-subtitle {
+  color: var(--text-muted) !important;
 }
 
 .form-label {
-  color: #374151 !important;
+  color: var(--text-main) !important;
   font-weight: 500 !important;
+  font-size: 13px !important;
 }
 
 .form-input,
 .form-select {
-  background: var(--bg-surface) !important;
+  background: #FFFFFF !important;
   color: var(--text-main) !important;
-  border: 1px solid var(--border-strong) !important;
+  border: 1px solid rgba(0, 0, 0, 0.15) !important;
+  border-radius: 12px !important;
+  font-size: 14px !important;
   transition: border-color 150ms ease-out, box-shadow 150ms ease-out !important;
 }
 
 .form-input:focus,
 .form-select:focus {
-  border-color: var(--accent-primary) !important;
-  box-shadow: 0 0 0 2px rgba(15, 118, 110, 0.15) !important;
+  border-color: var(--apple-blue) !important;
+  box-shadow: 0 0 0 3.5px rgba(0, 113, 227, 0.18) !important;
   outline: none !important;
 }
 
-.player-tag {
-  background: var(--bg-subtle) !important;
+.player-chip-tag {
+  background: #F5F5F7 !important;
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
   color: var(--text-main) !important;
-  border: 1px solid var(--border-subtle) !important;
+  border-radius: 980px !important;
+  font-weight: 500 !important;
 }
 
+.tag-del-btn {
+  color: var(--text-dim) !important;
+}
+
+.tag-del-btn:hover {
+  color: var(--apple-red) !important;
+}
+
+/* Primary Pill CTAs (Apple Style) */
 .btn-submit,
-.btn-gold {
-  background: var(--accent-primary) !important;
-  color: #FFFFFF !important;
-  border: none !important;
+.btn-start-game {
+  border-radius: 980px !important;
+  font-weight: 500 !important;
+  font-size: 15px !important;
+  letter-spacing: -0.01em !important;
   box-shadow: none !important;
-  font-weight: 500 !important;
-  transition: background-color 150ms ease-out !important;
+  transition: background-color 140ms ease-out, transform 120ms ease-out !important;
 }
 
-.btn-submit:hover,
-.btn-gold:hover {
-  background: var(--accent-primary-hover) !important;
+.btn-submit.btn-emerald,
+.btn-submit.btn-gold,
+.btn-submit.btn-blue,
+.btn-start-game {
+  background: var(--apple-blue) !important;
+  color: #FFFFFF !important;
 }
 
-/* Table View & Felt (Clean Ledger Surface) */
-.table-top-bar .info-pill {
-  background: var(--bg-surface) !important;
+.btn-submit.btn-emerald:hover,
+.btn-submit.btn-gold:hover,
+.btn-submit.btn-blue:hover,
+.btn-start-game:hover {
+  background: var(--apple-blue-hover) !important;
+}
+
+.btn-apple-secondary {
+  background: #E8E8ED !important;
   color: var(--text-main) !important;
-  border: 1px solid var(--border-subtle) !important;
-  font-weight: 500 !important;
 }
 
-.stage-badge {
-  background: #F0FDFA !important;
-  color: var(--accent-primary) !important;
-  border: 1px solid #99F6E4 !important;
+.btn-apple-secondary:hover {
+  background: #DCDCE2 !important;
+}
+
+.btn-start-game:disabled {
+  background: #E5E5EA !important;
+  color: #8E8E93 !important;
+}
+
+.tip-box {
+  background: #F5F5F7 !important;
+  border: 1px solid rgba(0, 0, 0, 0.05) !important;
+  border-radius: 14px !important;
+  color: var(--text-muted) !important;
+}
+
+/* =========================================================
+   WAITING ROOM VIEW
+   ========================================================= */
+.waiting-status-pill {
+  background: rgba(0, 113, 227, 0.09) !important;
+  color: var(--apple-blue) !important;
+  border: none !important;
   font-weight: 600 !important;
+}
+
+.dot-pulse {
+  background: var(--apple-blue) !important;
+}
+
+.room-code-display {
+  color: var(--text-main) !important;
+  letter-spacing: 3px !important;
+  font-weight: 700 !important;
+}
+
+.btn-code-action {
+  background: #F5F5F7 !important;
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  color: var(--apple-blue) !important;
+  border-radius: 12px !important;
+}
+
+.btn-code-action:hover {
+  background: rgba(0, 113, 227, 0.1) !important;
+}
+
+.specs-grid {
+  background: #F5F5F7 !important;
+  border: 1px solid rgba(0, 0, 0, 0.05) !important;
+  border-radius: 14px !important;
+}
+
+.player-row {
+  background: #FFFFFF !important;
+  border: 1px solid rgba(0, 0, 0, 0.07) !important;
+  border-radius: 14px !important;
+}
+
+.tag-badge.tag-host {
+  background: rgba(0, 113, 227, 0.1) !important;
+  color: var(--apple-blue) !important;
+  border: none !important;
+}
+
+.tag-badge.tag-you {
+  background: rgba(36, 138, 61, 0.1) !important;
+  color: var(--apple-green) !important;
+  border: none !important;
+}
+
+/* =========================================================
+   GAME TABLE VIEW (CLEAN APPLE STUDIO LEDGER SURFACE)
+   ========================================================= */
+.game-top-bar {
+  margin-bottom: 14px !important;
+}
+
+.pill-info {
+  background: #FFFFFF !important;
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  color: var(--text-main) !important;
+  border-radius: 980px !important;
+  font-weight: 500 !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03) !important;
+}
+
+.pill-info.gold-text {
+  color: var(--text-main) !important;
+  font-weight: 600 !important;
+}
+
+.stage-badge-pill {
+  background: #1D1D1F !important;
+  color: #FFFFFF !important;
+  border-radius: 980px !important;
+  font-weight: 600 !important;
+  padding: 5px 16px !important;
+  letter-spacing: 0.05em !important;
 }
 
 .poker-felt {
   background: #FFFFFF !important;
-  border: 1px solid var(--border-subtle) !important;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04) !important;
-  border-radius: 16px !important;
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  border-radius: 24px !important;
+  box-shadow: 0 6px 28px rgba(0, 0, 0, 0.05), 0 1px 3px rgba(0, 0, 0, 0.03) !important;
+  min-height: 240px !important;
+  padding: 28px 20px 20px !important;
 }
 
 .poker-felt::before {
@@ -210,23 +406,27 @@ body {
 .pot-label {
   color: var(--text-muted) !important;
   font-weight: 600 !important;
-  letter-spacing: 0.06em !important;
+  letter-spacing: 0.08em !important;
+  font-size: 11px !important;
 }
 
 .pot-number {
   color: var(--text-main) !important;
-  font-weight: 600 !important;
+  text-shadow: none !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.02em !important;
 }
 
 .pot-currency {
-  color: var(--accent-primary) !important;
+  color: var(--apple-blue) !important;
   font-weight: 600 !important;
 }
 
 .round-pot-chip {
-  background: var(--bg-subtle) !important;
+  background: #F5F5F7 !important;
+  border: 1px solid rgba(0, 0, 0, 0.06) !important;
   color: var(--text-muted) !important;
-  border: 1px solid var(--border-subtle) !important;
+  border-radius: 980px !important;
 }
 
 .round-pot-chip strong {
@@ -234,114 +434,358 @@ body {
 }
 
 .recent-ticker-pill {
-  background: var(--bg-subtle) !important;
+  background: #F5F5F7 !important;
+  border: 1px solid rgba(0, 0, 0, 0.05) !important;
   color: var(--text-muted) !important;
-  border: 1px solid var(--border-subtle) !important;
 }
 
-/* Community Cards */
+/* Community Cards & Mystery Cards */
 .card-item {
   background: #FFFFFF !important;
-  border: 1px solid var(--border-strong) !important;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06) !important;
+  border: 1px solid rgba(0, 0, 0, 0.14) !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06) !important;
+  border-radius: 8px !important;
 }
 
 .card-item.placeholder {
-  background: var(--bg-subtle) !important;
-  border: 1px dashed var(--border-strong) !important;
+  background: #F5F5F7 !important;
+  border: 1px dashed rgba(0, 0, 0, 0.18) !important;
   box-shadow: none !important;
 }
 
 .card-item.mystery-card {
-  background: #F8FAFC !important;
-  border: 1px solid var(--accent-primary) !important;
-  box-shadow: 0 1px 3px rgba(15, 118, 110, 0.12) !important;
+  background: #FBFBFD !important;
+  border: 1.5px solid var(--apple-blue) !important;
+  box-shadow: 0 3px 10px rgba(0, 113, 227, 0.12) !important;
 }
 
-/* Player Seats (Outside Table) */
+.card-item.mystery-card div {
+  color: var(--apple-blue) !important;
+}
+
+.card-item.card-back {
+  background: #1D1D1F !important;
+  border: 1px solid rgba(0, 0, 0, 0.2) !important;
+  color: rgba(255, 255, 255, 0.8) !important;
+  justify-content: center;
+  align-items: center;
+  font-size: 16px;
+}
+
+/* =========================================================
+   PLAYER SEATS (OUTSIDE TABLE — APPLE BENTO TILES)
+   ========================================================= */
+.seats-grid {
+  gap: 12px !important;
+  margin: 16px 0 !important;
+}
+
 .seat-card {
-  background: var(--bg-surface) !important;
-  border: 1px solid var(--border-subtle) !important;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03) !important;
+  background: #FFFFFF !important;
+  border: 1px solid rgba(0, 0, 0, 0.07) !important;
+  border-radius: 18px !important;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.03) !important;
+  padding: 14px 16px !important;
   transition: border-color 150ms ease-out, box-shadow 150ms ease-out !important;
 }
 
 .seat-card.active-turn {
-  border: 2px solid var(--accent-primary) !important;
-  box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.12) !important;
+  border: 2px solid var(--apple-blue) !important;
+  box-shadow: 0 0 0 4px rgba(0, 113, 227, 0.14) !important;
+  animation: none !important;
 }
+
+.seat-card.folded {
+  opacity: 0.5 !important;
+  background: #F9F9FB !important;
+}
+
+.seat-card.all-in {
+  border: 1.5px solid var(--apple-red) !important;
+  background: #FFF9F9 !important;
+}
+
+.chip-token-badge {
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15) !important;
+  border: 1px solid rgba(255, 255, 255, 0.85) !important;
+}
+.token-d { background: #1D1D1F !important; color: #FFFFFF !important; }
+.token-sb { background: var(--apple-blue) !important; color: #FFFFFF !important; }
+.token-bb { background: var(--apple-red) !important; color: #FFFFFF !important; }
 
 .seat-name {
   color: var(--text-main) !important;
   font-weight: 600 !important;
 }
 
+.seat-name.is-me {
+  color: var(--apple-blue) !important;
+}
+
 .seat-chips {
+  color: var(--text-muted) !important;
+  font-weight: 600 !important;
+}
+
+.tag-badge.tag-folded {
+  background: #F5F5F7 !important;
   color: var(--text-muted) !important;
 }
 
-.seat-bet-pill {
-  background: #F0FDFA !important;
-  color: var(--accent-primary) !important;
-  border: 1px solid #CCFBF1 !important;
+.tag-badge.tag-allin {
+  background: rgba(215, 0, 21, 0.1) !important;
+  color: var(--apple-red) !important;
 }
 
-/* Action Dock */
-.action-dock {
-  background: var(--bg-surface) !important;
-  border: 1px solid var(--border-subtle) !important;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05) !important;
+.tag-badge.tag-busted {
+  background: rgba(215, 0, 21, 0.1) !important;
+  color: var(--apple-red) !important;
+}
+
+.current-bet-row {
+  border-top: 1px solid rgba(0, 0, 0, 0.06) !important;
+}
+
+.bet-pill {
+  background: rgba(0, 113, 227, 0.08) !important;
+  border: none !important;
+  color: var(--apple-blue) !important;
+}
+
+/* =========================================================
+   APPLE FLOATING ACTION DOCK
+   ========================================================= */
+.turn-banner-box,
+.waiting-turn-box,
+.hand-ended-box {
+  background: rgba(255, 255, 255, 0.92) !important;
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  border-radius: 20px !important;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05) !important;
+  backdrop-filter: blur(16px) !important;
+  color: var(--text-main) !important;
+}
+
+.turn-indicator-text {
+  color: var(--apple-blue) !important;
+  font-weight: 600 !important;
+}
+
+.winner-names-text {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-main) !important;
+}
+
+.turn-wait-name {
+  color: var(--text-main) !important;
+}
+
+.btn-poker-action {
+  border-radius: 980px !important;
+  font-weight: 600 !important;
+  box-shadow: none !important;
+  transition: background-color 140ms ease-out, transform 120ms ease-out !important;
 }
 
 .btn-act-fold {
-  background: #FEF2F2 !important;
-  color: var(--accent-crimson) !important;
-  border: 1px solid #FECACA !important;
+  background: rgba(215, 0, 21, 0.08) !important;
+  border: 1px solid rgba(215, 0, 21, 0.16) !important;
+  color: var(--apple-red) !important;
+}
+.btn-act-fold:hover {
+  background: rgba(215, 0, 21, 0.14) !important;
 }
 
-.btn-act-fold:hover {
-  background: #FEE2E2 !important;
+.btn-act-check {
+  background: #F5F5F7 !important;
+  border: 1px solid rgba(0, 0, 0, 0.09) !important;
+  color: var(--text-main) !important;
+}
+.btn-act-check:hover {
+  background: #E8E8ED !important;
 }
 
 .btn-act-call {
-  background: var(--accent-primary) !important;
+  background: var(--apple-blue) !important;
+  border: 1px solid var(--apple-blue) !important;
   color: #FFFFFF !important;
-  border: 1px solid var(--accent-primary) !important;
+  box-shadow: none !important;
 }
-
 .btn-act-call:hover {
-  background: var(--accent-primary-hover) !important;
+  background: var(--apple-blue-hover) !important;
 }
 
 .btn-act-raise {
-  background: #FFFBEB !important;
-  color: var(--accent-amber) !important;
-  border: 1px solid #FDE68A !important;
+  background: rgba(255, 149, 0, 0.14) !important;
+  border: 1px solid rgba(201, 52, 0, 0.22) !important;
+  color: #9A3412 !important;
+  box-shadow: none !important;
 }
-
 .btn-act-raise:hover {
-  background: #FEF3C7 !important;
+  background: rgba(255, 149, 0, 0.22) !important;
 }
 
-/* Card Rank Modal in Light Mode */
-.rank-row {
-  background: var(--bg-canvas) !important;
-  border: 1px solid var(--border-subtle) !important;
+/* =========================================================
+   APPLE SHEETS & MODALS
+   ========================================================= */
+.modal-overlay {
+  background: rgba(0, 0, 0, 0.36) !important;
+  backdrop-filter: blur(8px) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
 }
 
-.rank-info strong {
+.modal-header-title,
+.card-rank-modal h3 {
   color: var(--text-main) !important;
+  font-weight: 600 !important;
 }
 
 .btn-close-modal {
-  background: var(--bg-subtle) !important;
-  border: 1px solid var(--border-subtle) !important;
+  background: #F5F5F7 !important;
+  border: none !important;
+  color: var(--text-muted) !important;
+  border-radius: 50% !important;
+}
+.btn-close-modal:hover {
+  background: #E5E5EA !important;
   color: var(--text-main) !important;
 }
+
+.raise-display-box {
+  background: #F5F5F7 !important;
+  border: 1px solid rgba(0, 0, 0, 0.05) !important;
+  border-radius: 16px !important;
+}
+
+.raise-amount-big {
+  color: var(--text-main) !important;
+}
+
+.slider-bar {
+  background: #E5E5EA !important;
+  accent-color: var(--apple-blue) !important;
+}
+
+.btn-preset {
+  background: #F5F5F7 !important;
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  color: var(--text-main) !important;
+  border-radius: 980px !important;
+  font-weight: 500 !important;
+}
+.btn-preset:hover {
+  background: #E8E8ED !important;
+}
+.btn-preset.all-in {
+  background: rgba(215, 0, 21, 0.08) !important;
+  border-color: rgba(215, 0, 21, 0.2) !important;
+  color: var(--apple-red) !important;
+}
+.btn-preset-reset {
+  background: rgba(0, 113, 227, 0.1) !important;
+  border-color: rgba(0, 113, 227, 0.2) !important;
+  color: var(--apple-blue) !important;
+}
+
+.winner-item {
+  background: #F5F5F7 !important;
+  border: 1px solid rgba(0, 0, 0, 0.06) !important;
+  border-radius: 14px !important;
+}
+.winner-item.selected {
+  background: rgba(0, 113, 227, 0.08) !important;
+  border-color: var(--apple-blue) !important;
+}
+
+/* Card Rank Guide in Apple Style */
+.rank-row {
+  background: #F5F5F7 !important;
+  border: 1px solid rgba(0, 0, 0, 0.05) !important;
+  border-radius: 14px !important;
+}
+.rank-num {
+  color: var(--apple-blue) !important;
+}
+.rank-info strong {
+  color: var(--text-main) !important;
+  font-weight: 600 !important;
+}
+.rank-cards span {
+  border: 1px solid rgba(0, 0, 0, 0.12) !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08) !important;
+}
+
+/* Toasts */
+.toast-msg {
+  border-radius: 14px !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12) !important;
+}
+.toast-success { background: #FFFFFF !important; border: 1px solid #86EFAC !important; color: #166534 !important; }
+.toast-error { background: #FFFFFF !important; border: 1px solid #FCA5A5 !important; color: #991B1B !important; }
+.toast-warning { background: #FFFFFF !important; border: 1px solid #FDE68A !important; color: #92400E !important; }
+.toast-info { background: #FFFFFF !important; border: 1px solid rgba(0, 0, 0, 0.1) !important; color: var(--text-main) !important; }
 
 /* Footer */
 .app-footer {
   background: transparent !important;
-  color: var(--text-muted) !important;
-  border-top: 1px solid var(--border-subtle) !important;
+  color: var(--text-dim) !important;
+  border-top: 1px solid rgba(0, 0, 0, 0.06) !important;
+}
+
+/* Action Buttons Apple Squircle & Mobile Overflow Fix */
+.btn-poker-action {
+  border-radius: 14px !important;
+  min-height: 54px;
+}
+
+.badge-tag {
+  white-space: nowrap !important;
+}
+
+@media (max-width: 640px) {
+  html, body {
+    overflow-x: hidden;
+  }
+  .header-inner {
+    padding: 10px 14px !important;
+    gap: 8px !important;
+  }
+  .brand-wrapper {
+    gap: 8px !important;
+    min-width: 0;
+  }
+  .brand-icon {
+    width: 32px !important;
+    height: 32px !important;
+    font-size: 16px !important;
+    flex-shrink: 0;
+  }
+  .brand-desc,
+  .badge-tag {
+    display: none !important;
+  }
+  .header-actions {
+    gap: 6px !important;
+    flex-shrink: 0;
+  }
+  .brand-title {
+    font-size: 15px !important;
+  }
+  .btn-icon-nav {
+    padding: 0 !important;
+    width: 32px !important;
+    height: 32px !important;
+    min-width: 32px !important;
+    justify-content: center;
+  }
+  .mode-toggle-bar {
+    flex-wrap: wrap;
+    border-radius: 14px !important;
+    justify-content: center;
+  }
+  .btn-mode-tab {
+    padding: 6px 12px !important;
+    font-size: 12px !important;
+  }
 }
