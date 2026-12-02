@@ -1,8 +1,8 @@
 /* ==========================================================================
-   PokerChips — Apple Design System (Light Mode)
-   Inspired by apple.com, macOS Sequoia & iOS 18 Human Interface Guidelines.
-   Clean frosted navigation, Apple #F5F5F7 canvas, #FFFFFF squircle cards,
-   SF Pro typography, Apple Blue (#0071E3) pill CTAs, and tabular numbers.
+   PokerChips — Apple Design System + Refined Poker Table Green
+   Crisp Apple #F5F5F7 daylight canvas, translucent frosted navbar,
+   squircle #FFFFFF cards, SF Pro & tabular mono typography, SVG stroke icons,
+   and authentic poker-felt emerald green (#0D6E4E) accents.
    ========================================================================== */
 
 :root {
@@ -15,16 +15,17 @@
   --text-muted: #6E6E73;
   --text-dim: #86868B;
 
+  --poker-green: #0D6E4E;
+  --poker-green-hover: #09543B;
+  --poker-green-tint: rgba(13, 110, 78, 0.09);
   --apple-blue: #0071E3;
-  --apple-blue-hover: #0077ED;
-  --apple-green: #248A3D;
-  --apple-green-hover: #1E7533;
   --apple-red: #D70015;
-  --apple-amber: #C93400;
-  --gold: #0071E3;
-  --gold-hover: #0077ED;
-  --emerald: #248A3D;
-  --emerald-hover: #1E7533;
+  --apple-amber: #B45309;
+
+  --gold: #0D6E4E;
+  --gold-hover: #09543B;
+  --emerald: #0D6E4E;
+  --emerald-hover: #09543B;
   --rose: #D70015;
   --blue: #0071E3;
 }
@@ -51,7 +52,7 @@ body {
    APPLE TRANSLUCENT FROSTED NAVBAR
    ========================================================= */
 .app-header {
-  background: rgba(251, 251, 253, 0.82) !important;
+  background: rgba(251, 251, 253, 0.84) !important;
   border-bottom: 1px solid rgba(0, 0, 0, 0.08) !important;
   backdrop-filter: saturate(180%) blur(20px) !important;
   -webkit-backdrop-filter: saturate(180%) blur(20px) !important;
@@ -59,11 +60,13 @@ body {
 }
 
 .brand-icon {
-  background: #1D1D1F !important;
+  background: var(--poker-green) !important;
   color: #FFFFFF !important;
   border-radius: 10px !important;
-  box-shadow: none !important;
-  font-weight: 600 !important;
+  box-shadow: 0 2px 6px rgba(13, 110, 78, 0.22) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
 }
 
 .brand-title {
@@ -73,11 +76,12 @@ body {
 }
 
 .badge-tag {
-  background: rgba(0, 113, 227, 0.09) !important;
-  color: var(--apple-blue) !important;
+  background: var(--poker-green-tint) !important;
+  color: var(--poker-green) !important;
   border: none !important;
   font-weight: 600 !important;
   border-radius: 980px !important;
+  white-space: nowrap !important;
 }
 
 .brand-desc {
@@ -91,6 +95,10 @@ body {
   border-radius: 980px !important;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03) !important;
   font-weight: 500 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
   transition: background-color 140ms ease-out, border-color 140ms ease-out, transform 120ms ease-out !important;
 }
 
@@ -104,13 +112,13 @@ body {
 }
 
 .btn-add-player {
-  background: #F5F5F7 !important;
-  color: var(--apple-blue) !important;
-  border: 1px solid rgba(0, 113, 227, 0.25) !important;
+  background: var(--poker-green-tint) !important;
+  color: var(--poker-green) !important;
+  border: 1px solid rgba(13, 110, 78, 0.25) !important;
 }
 
 .btn-add-player:hover {
-  background: rgba(0, 113, 227, 0.08) !important;
+  background: rgba(13, 110, 78, 0.15) !important;
 }
 
 .btn-danger-nav {
@@ -144,6 +152,9 @@ body {
   border-radius: 980px !important;
   padding: 8px 16px !important;
   font-size: 13px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
   transition: color 140ms ease-out, background-color 140ms ease-out, box-shadow 140ms ease-out !important;
 }
 
@@ -153,7 +164,7 @@ body {
 
 .btn-mode-tab.active {
   background: #FFFFFF !important;
-  color: var(--text-main) !important;
+  color: var(--poker-green) !important;
   font-weight: 600 !important;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08), 0 1px 1px rgba(0, 0, 0, 0.04) !important;
 }
@@ -167,8 +178,8 @@ body {
 
 .hero-gold {
   background: none !important;
-  -webkit-text-fill-color: var(--apple-blue) !important;
-  color: var(--apple-blue) !important;
+  -webkit-text-fill-color: var(--poker-green) !important;
+  color: var(--poker-green) !important;
 }
 
 .hero-desc {
@@ -192,16 +203,15 @@ body {
 
 .card-icon-badge {
   border-radius: 12px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
 }
 
-.card-icon-badge.emerald {
-  background: rgba(36, 138, 61, 0.1) !important;
-  color: var(--apple-green) !important;
-}
-
+.card-icon-badge.emerald,
 .card-icon-badge.gold {
-  background: rgba(201, 52, 0, 0.08) !important;
-  color: var(--apple-amber) !important;
+  background: var(--poker-green-tint) !important;
+  color: var(--poker-green) !important;
 }
 
 .card-icon-badge.blue {
@@ -237,8 +247,8 @@ body {
 
 .form-input:focus,
 .form-select:focus {
-  border-color: var(--apple-blue) !important;
-  box-shadow: 0 0 0 3.5px rgba(0, 113, 227, 0.18) !important;
+  border-color: var(--poker-green) !important;
+  box-shadow: 0 0 0 3.5px rgba(13, 110, 78, 0.16) !important;
   outline: none !important;
 }
 
@@ -248,6 +258,14 @@ body {
   color: var(--text-main) !important;
   border-radius: 980px !important;
   font-weight: 500 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+}
+
+.player-chip-tag span:first-child {
+  display: inline-flex;
+  align-items: center;
 }
 
 .tag-del-btn {
@@ -258,7 +276,7 @@ body {
   color: var(--apple-red) !important;
 }
 
-/* Primary Pill CTAs (Apple Style) */
+/* Primary Pill CTAs (Poker Emerald) */
 .btn-submit,
 .btn-start-game {
   border-radius: 980px !important;
@@ -271,17 +289,24 @@ body {
 
 .btn-submit.btn-emerald,
 .btn-submit.btn-gold,
-.btn-submit.btn-blue,
 .btn-start-game {
-  background: var(--apple-blue) !important;
+  background: var(--poker-green) !important;
   color: #FFFFFF !important;
 }
 
 .btn-submit.btn-emerald:hover,
 .btn-submit.btn-gold:hover,
-.btn-submit.btn-blue:hover,
 .btn-start-game:hover {
-  background: var(--apple-blue-hover) !important;
+  background: var(--poker-green-hover) !important;
+}
+
+.btn-submit.btn-blue {
+  background: #1D1D1F !important;
+  color: #FFFFFF !important;
+}
+
+.btn-submit.btn-blue:hover {
+  background: #000000 !important;
 }
 
 .btn-apple-secondary {
@@ -299,24 +324,28 @@ body {
 }
 
 .tip-box {
-  background: #F5F5F7 !important;
-  border: 1px solid rgba(0, 0, 0, 0.05) !important;
+  background: #F4F9F6 !important;
+  border: 1px solid rgba(13, 110, 78, 0.12) !important;
   border-radius: 14px !important;
-  color: var(--text-muted) !important;
+  color: #374151 !important;
+}
+
+.tip-box svg {
+  color: var(--poker-green);
 }
 
 /* =========================================================
    WAITING ROOM VIEW
    ========================================================= */
 .waiting-status-pill {
-  background: rgba(0, 113, 227, 0.09) !important;
-  color: var(--apple-blue) !important;
+  background: var(--poker-green-tint) !important;
+  color: var(--poker-green) !important;
   border: none !important;
   font-weight: 600 !important;
 }
 
 .dot-pulse {
-  background: var(--apple-blue) !important;
+  background: var(--poker-green) !important;
 }
 
 .room-code-display {
@@ -328,12 +357,12 @@ body {
 .btn-code-action {
   background: #F5F5F7 !important;
   border: 1px solid rgba(0, 0, 0, 0.08) !important;
-  color: var(--apple-blue) !important;
+  color: var(--poker-green) !important;
   border-radius: 12px !important;
 }
 
 .btn-code-action:hover {
-  background: rgba(0, 113, 227, 0.1) !important;
+  background: var(--poker-green-tint) !important;
 }
 
 .specs-grid {
@@ -348,20 +377,31 @@ body {
   border-radius: 14px !important;
 }
 
+.player-avatar-box {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 38px !important;
+  height: 38px !important;
+  border-radius: 10px !important;
+  background: #F5F5F7 !important;
+  flex-shrink: 0;
+}
+
 .tag-badge.tag-host {
+  background: var(--poker-green-tint) !important;
+  color: var(--poker-green) !important;
+  border: none !important;
+}
+
+.tag-badge.tag-you {
   background: rgba(0, 113, 227, 0.1) !important;
   color: var(--apple-blue) !important;
   border: none !important;
 }
 
-.tag-badge.tag-you {
-  background: rgba(36, 138, 61, 0.1) !important;
-  color: var(--apple-green) !important;
-  border: none !important;
-}
-
 /* =========================================================
-   GAME TABLE VIEW (CLEAN APPLE STUDIO LEDGER SURFACE)
+   GAME TABLE VIEW (APPLE LIGHT STUDIO + POKER FELT GREEN)
    ========================================================= */
 .game-top-bar {
   margin-bottom: 14px !important;
@@ -377,12 +417,12 @@ body {
 }
 
 .pill-info.gold-text {
-  color: var(--text-main) !important;
+  color: var(--poker-green) !important;
   font-weight: 600 !important;
 }
 
 .stage-badge-pill {
-  background: #1D1D1F !important;
+  background: var(--poker-green) !important;
   color: #FFFFFF !important;
   border-radius: 980px !important;
   font-weight: 600 !important;
@@ -391,10 +431,10 @@ body {
 }
 
 .poker-felt {
-  background: #FFFFFF !important;
-  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  background: radial-gradient(circle at 50% 35%, #F8FCFA 0%, #EBF5F0 65%, #DFEFE8 100%) !important;
+  border: 2px solid rgba(13, 110, 78, 0.24) !important;
   border-radius: 24px !important;
-  box-shadow: 0 6px 28px rgba(0, 0, 0, 0.05), 0 1px 3px rgba(0, 0, 0, 0.03) !important;
+  box-shadow: inset 0 0 0 6px #FFFFFF, 0 8px 26px rgba(13, 110, 78, 0.08), 0 1px 3px rgba(0, 0, 0, 0.04) !important;
   min-height: 240px !important;
   padding: 28px 20px 20px !important;
 }
@@ -404,10 +444,11 @@ body {
 }
 
 .pot-label {
-  color: var(--text-muted) !important;
+  color: var(--poker-green) !important;
   font-weight: 600 !important;
   letter-spacing: 0.08em !important;
   font-size: 11px !important;
+  opacity: 0.85;
 }
 
 .pot-number {
@@ -418,24 +459,24 @@ body {
 }
 
 .pot-currency {
-  color: var(--apple-blue) !important;
+  color: var(--poker-green) !important;
   font-weight: 600 !important;
 }
 
 .round-pot-chip {
-  background: #F5F5F7 !important;
-  border: 1px solid rgba(0, 0, 0, 0.06) !important;
+  background: rgba(255, 255, 255, 0.88) !important;
+  border: 1px solid rgba(13, 110, 78, 0.16) !important;
   color: var(--text-muted) !important;
   border-radius: 980px !important;
 }
 
 .round-pot-chip strong {
-  color: var(--text-main) !important;
+  color: var(--poker-green) !important;
 }
 
 .recent-ticker-pill {
-  background: #F5F5F7 !important;
-  border: 1px solid rgba(0, 0, 0, 0.05) !important;
+  background: rgba(255, 255, 255, 0.88) !important;
+  border: 1px solid rgba(13, 110, 78, 0.14) !important;
   color: var(--text-muted) !important;
 }
 
@@ -448,28 +489,28 @@ body {
 }
 
 .card-item.placeholder {
-  background: #F5F5F7 !important;
-  border: 1px dashed rgba(0, 0, 0, 0.18) !important;
+  background: rgba(255, 255, 255, 0.6) !important;
+  border: 1px dashed rgba(13, 110, 78, 0.28) !important;
   box-shadow: none !important;
 }
 
 .card-item.mystery-card {
-  background: #FBFBFD !important;
-  border: 1.5px solid var(--apple-blue) !important;
-  box-shadow: 0 3px 10px rgba(0, 113, 227, 0.12) !important;
+  background: #FFFFFF !important;
+  border: 1.5px solid var(--poker-green) !important;
+  box-shadow: 0 3px 10px rgba(13, 110, 78, 0.14) !important;
 }
 
 .card-item.mystery-card div {
-  color: var(--apple-blue) !important;
+  color: var(--poker-green) !important;
 }
 
 .card-item.card-back {
-  background: #1D1D1F !important;
-  border: 1px solid rgba(0, 0, 0, 0.2) !important;
-  color: rgba(255, 255, 255, 0.8) !important;
+  background: var(--poker-green) !important;
+  border: 1px solid rgba(13, 110, 78, 0.4) !important;
+  color: rgba(255, 255, 255, 0.9) !important;
+  display: flex;
   justify-content: center;
   align-items: center;
-  font-size: 16px;
 }
 
 /* =========================================================
@@ -490,8 +531,8 @@ body {
 }
 
 .seat-card.active-turn {
-  border: 2px solid var(--apple-blue) !important;
-  box-shadow: 0 0 0 4px rgba(0, 113, 227, 0.14) !important;
+  border: 2px solid var(--poker-green) !important;
+  box-shadow: 0 0 0 4px rgba(13, 110, 78, 0.14) !important;
   animation: none !important;
 }
 
@@ -505,12 +546,24 @@ body {
   background: #FFF9F9 !important;
 }
 
+.seat-avatar {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 38px !important;
+  height: 38px !important;
+  border-radius: 10px !important;
+  background: #F5F5F7 !important;
+  border: 1px solid rgba(0, 0, 0, 0.05);
+  flex-shrink: 0;
+}
+
 .chip-token-badge {
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15) !important;
   border: 1px solid rgba(255, 255, 255, 0.85) !important;
 }
 .token-d { background: #1D1D1F !important; color: #FFFFFF !important; }
-.token-sb { background: var(--apple-blue) !important; color: #FFFFFF !important; }
+.token-sb { background: var(--poker-green) !important; color: #FFFFFF !important; }
 .token-bb { background: var(--apple-red) !important; color: #FFFFFF !important; }
 
 .seat-name {
@@ -519,7 +572,7 @@ body {
 }
 
 .seat-name.is-me {
-  color: var(--apple-blue) !important;
+  color: var(--poker-green) !important;
 }
 
 .seat-chips {
@@ -532,11 +585,7 @@ body {
   color: var(--text-muted) !important;
 }
 
-.tag-badge.tag-allin {
-  background: rgba(215, 0, 21, 0.1) !important;
-  color: var(--apple-red) !important;
-}
-
+.tag-badge.tag-allin,
 .tag-badge.tag-busted {
   background: rgba(215, 0, 21, 0.1) !important;
   color: var(--apple-red) !important;
@@ -547,9 +596,9 @@ body {
 }
 
 .bet-pill {
-  background: rgba(0, 113, 227, 0.08) !important;
+  background: var(--poker-green-tint) !important;
   border: none !important;
-  color: var(--apple-blue) !important;
+  color: var(--poker-green) !important;
 }
 
 /* =========================================================
@@ -558,7 +607,7 @@ body {
 .turn-banner-box,
 .waiting-turn-box,
 .hand-ended-box {
-  background: rgba(255, 255, 255, 0.92) !important;
+  background: rgba(255, 255, 255, 0.94) !important;
   border: 1px solid rgba(0, 0, 0, 0.08) !important;
   border-radius: 20px !important;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05) !important;
@@ -567,7 +616,7 @@ body {
 }
 
 .turn-indicator-text {
-  color: var(--apple-blue) !important;
+  color: var(--poker-green) !important;
   font-weight: 600 !important;
 }
 
@@ -582,7 +631,8 @@ body {
 }
 
 .btn-poker-action {
-  border-radius: 980px !important;
+  border-radius: 14px !important;
+  min-height: 54px;
   font-weight: 600 !important;
   box-shadow: none !important;
   transition: background-color 140ms ease-out, transform 120ms ease-out !important;
@@ -607,23 +657,23 @@ body {
 }
 
 .btn-act-call {
-  background: var(--apple-blue) !important;
-  border: 1px solid var(--apple-blue) !important;
+  background: var(--poker-green) !important;
+  border: 1px solid var(--poker-green) !important;
   color: #FFFFFF !important;
   box-shadow: none !important;
 }
 .btn-act-call:hover {
-  background: var(--apple-blue-hover) !important;
+  background: var(--poker-green-hover) !important;
 }
 
 .btn-act-raise {
-  background: rgba(255, 149, 0, 0.14) !important;
-  border: 1px solid rgba(201, 52, 0, 0.22) !important;
-  color: #9A3412 !important;
+  background: rgba(180, 83, 9, 0.1) !important;
+  border: 1px solid rgba(180, 83, 9, 0.22) !important;
+  color: #92400E !important;
   box-shadow: none !important;
 }
 .btn-act-raise:hover {
-  background: rgba(255, 149, 0, 0.22) !important;
+  background: rgba(180, 83, 9, 0.17) !important;
 }
 
 /* =========================================================
@@ -641,11 +691,19 @@ body {
   font-weight: 600 !important;
 }
 
+.modal-header-title svg,
+.card-rank-modal h3 svg {
+  color: var(--poker-green);
+}
+
 .btn-close-modal {
   background: #F5F5F7 !important;
   border: none !important;
   color: var(--text-muted) !important;
   border-radius: 50% !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
 }
 .btn-close-modal:hover {
   background: #E5E5EA !important;
@@ -659,12 +717,12 @@ body {
 }
 
 .raise-amount-big {
-  color: var(--text-main) !important;
+  color: var(--poker-green) !important;
 }
 
 .slider-bar {
   background: #E5E5EA !important;
-  accent-color: var(--apple-blue) !important;
+  accent-color: var(--poker-green) !important;
 }
 
 .btn-preset {
@@ -683,9 +741,9 @@ body {
   color: var(--apple-red) !important;
 }
 .btn-preset-reset {
-  background: rgba(0, 113, 227, 0.1) !important;
-  border-color: rgba(0, 113, 227, 0.2) !important;
-  color: var(--apple-blue) !important;
+  background: var(--poker-green-tint) !important;
+  border-color: rgba(13, 110, 78, 0.25) !important;
+  color: var(--poker-green) !important;
 }
 
 .winner-item {
@@ -694,8 +752,13 @@ body {
   border-radius: 14px !important;
 }
 .winner-item.selected {
-  background: rgba(0, 113, 227, 0.08) !important;
-  border-color: var(--apple-blue) !important;
+  background: var(--poker-green-tint) !important;
+  border-color: var(--poker-green) !important;
+}
+.winner-item.selected .check-circle {
+  background: var(--poker-green) !important;
+  border-color: var(--poker-green) !important;
+  color: #FFFFFF !important;
 }
 
 /* Card Rank Guide in Apple Style */
@@ -705,7 +768,7 @@ body {
   border-radius: 14px !important;
 }
 .rank-num {
-  color: var(--apple-blue) !important;
+  color: var(--poker-green) !important;
 }
 .rank-info strong {
   color: var(--text-main) !important;
@@ -721,7 +784,7 @@ body {
   border-radius: 14px !important;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12) !important;
 }
-.toast-success { background: #FFFFFF !important; border: 1px solid #86EFAC !important; color: #166534 !important; }
+.toast-success { background: #FFFFFF !important; border: 1px solid #86EFAC !important; color: #0D6E4E !important; }
 .toast-error { background: #FFFFFF !important; border: 1px solid #FCA5A5 !important; color: #991B1B !important; }
 .toast-warning { background: #FFFFFF !important; border: 1px solid #FDE68A !important; color: #92400E !important; }
 .toast-info { background: #FFFFFF !important; border: 1px solid rgba(0, 0, 0, 0.1) !important; color: var(--text-main) !important; }
@@ -733,16 +796,7 @@ body {
   border-top: 1px solid rgba(0, 0, 0, 0.06) !important;
 }
 
-/* Action Buttons Apple Squircle & Mobile Overflow Fix */
-.btn-poker-action {
-  border-radius: 14px !important;
-  min-height: 54px;
-}
-
-.badge-tag {
-  white-space: nowrap !important;
-}
-
+/* Mobile Responsive Overrides */
 @media (max-width: 640px) {
   html, body {
     overflow-x: hidden;
@@ -758,8 +812,10 @@ body {
   .brand-icon {
     width: 32px !important;
     height: 32px !important;
-    font-size: 16px !important;
     flex-shrink: 0;
+  }
+  .brand-title {
+    font-size: 15px !important;
   }
   .brand-desc,
   .badge-tag {
@@ -768,9 +824,6 @@ body {
   .header-actions {
     gap: 6px !important;
     flex-shrink: 0;
-  }
-  .brand-title {
-    font-size: 15px !important;
   }
   .btn-icon-nav {
     padding: 0 !important;

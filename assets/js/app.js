@@ -120,8 +120,19 @@ class PokerAudio {
 
 const sound = new PokerAudio();
 
-// --- Avatars ---
-const AVATARS = ['♠️', '♥️', '♦️', '♣️', '🃏', '👑', '🦁', '🦊', '🐺', '🐉'];
+// --- Vector Avatar Icons (Zero Emoji) ---
+const AVATARS = [
+    '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" style="color:#0D6E4E"><path d="M12 2C9 7 4 10.5 4 14.5C4 17.5 6.5 19.5 9 19.5C10.4 19.5 11.4 18.8 12 18C12.6 18.8 13.6 19.5 15 19.5C17.5 19.5 20 17.5 20 14.5C20 10.5 15 7 12 2ZM10.5 19.5L9 22H15L13.5 19.5H10.5Z"/></svg>',
+    '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" style="color:#D70015"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>',
+    '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" style="color:#D70015"><path d="M12 2L20 12L12 22L4 12Z"/></svg>',
+    '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" style="color:#1D1D1F"><path d="M12 3a4.5 4.5 0 0 0-4.4 5.5 4.5 4.5 0 1 0 3.4 7.7L9.5 22h5l-1.5-5.8a4.5 4.5 0 1 0 3.4-7.7A4.5 4.5 0 0 0 12 3z"/></svg>',
+    '<svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" style="color:#0D6E4E"><path d="m2 4 3 12h14l3-12-6 7-4-7-4 7-6-7zm3 16h14"/></svg>',
+    '<svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" style="color:#0071E3"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
+    '<svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" style="color:#C93400"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>',
+    '<svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" style="color:#0D6E4E"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>',
+    '<svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" style="color:#0071E3"><path d="M6 3h12l4 6-10 13L2 9Z"/><path d="M11 3 8 9l4 13 4-13-3-6"/><path d="M2 9h20"/></svg>',
+    '<svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" style="color:#1D1D1F"><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/></svg>'
+];
 
 // --- Main Application State ---
 const appState = {
@@ -460,7 +471,7 @@ function executePlayerActionOffline(actionType, raiseAmt = 0) {
             g.round_stage = 'hand_ended';
             g.current_turn_index = -1;
             g.winners = [{ player_id: winner.id, player_name: winner.name, win_amount: totalWin }];
-            g.logs.push(`🏆 Semua lawan FOLD! ${winner.name} memenangkan pot ${fmt(totalWin)} chip!`);
+            g.logs.push(`Semua lawan FOLD! ${winner.name} memenangkan pot ${fmt(totalWin)} chip!`);
             sound.playWinFanfare();
             render();
             return;
@@ -503,7 +514,7 @@ function executePlayerActionOffline(actionType, raiseAmt = 0) {
 
         if (player.chips === 0) {
             player.status = 'all_in';
-            g.logs.push(`🔥 ${player.name} RAISE ALL-IN ke ${fmt(player.current_bet)} chip!`);
+            g.logs.push(`${player.name} RAISE ALL-IN ke ${fmt(player.current_bet)} chip!`);
         } else {
             g.logs.push(`${player.name} RAISE ke ${fmt(player.current_bet)} chip.`);
         }
@@ -567,7 +578,7 @@ function settleWinnerOffline() {
     g.current_turn_index = -1;
 
     const names = g.winners.map(w => `${w.player_name} (+${fmt(w.win_amount)} chip)`).join(', ');
-    g.logs.push(`🎉 PEMENANG: ${names}! Pot dibagikan.`);
+    g.logs.push(`PEMENANG: ${names}! Pot dibagikan.`);
     sound.playWinFanfare();
 
     appState.selectedWinners.clear();
@@ -815,8 +826,8 @@ function startOnlineGame() {
     g.winners = [];
 
     g.logs.push(isIrlP2p
-        ? `🎴 Putaran #${g.hand_number} Pre-Flop dimulai (Kartu Fisik IRL).`
-        : `🤖 Bot Bandar: Kartu dibagikan! Putaran #${g.hand_number} Pre-Flop dimulai.`);
+        ? `Putaran #${g.hand_number} Pre-Flop dimulai (Kartu Fisik IRL).`
+        : `Bot Bandar: Kartu dibagikan! Putaran #${g.hand_number} Pre-Flop dimulai.`);
     sound.playClink();
 
     broadcastOnlineState();
@@ -843,26 +854,26 @@ function advanceOnlineStage() {
             r.community_cards = [r.deck.pop(), r.deck.pop(), r.deck.pop()];
         }
         g.round_stage = 'flop';
-        g.logs.push(isIrlP2p ? '🎴 Tahap FLOP (Buka 3 kartu fisik di meja).' : '🤖 Bot Bandar membuka FLOP (3 kartu meja).');
+        g.logs.push(isIrlP2p ? 'Tahap FLOP (Buka 3 kartu fisik di meja).' : 'Bot Bandar membuka FLOP (3 kartu meja).');
     } else if (g.round_stage === 'flop') {
         if (!isIrlP2p) {
             r.deck.pop(); // Burn card
             r.community_cards.push(r.deck.pop());
         }
         g.round_stage = 'turn';
-        g.logs.push(isIrlP2p ? '🎴 Tahap TURN (Buka kartu ke-4 fisik di meja).' : '🤖 Bot Bandar membuka TURN (kartu ke-4 meja).');
+        g.logs.push(isIrlP2p ? 'Tahap TURN (Buka kartu ke-4 fisik di meja).' : 'Bot Bandar membuka TURN (kartu ke-4 meja).');
     } else if (g.round_stage === 'turn') {
         if (!isIrlP2p) {
             r.deck.pop(); // Burn card
             r.community_cards.push(r.deck.pop());
         }
         g.round_stage = 'river';
-        g.logs.push(isIrlP2p ? '🎴 Tahap RIVER (Buka kartu ke-5 fisik di meja).' : '🤖 Bot Bandar membuka RIVER (kartu ke-5 meja).');
+        g.logs.push(isIrlP2p ? 'Tahap RIVER (Buka kartu ke-5 fisik di meja).' : 'Bot Bandar membuka RIVER (kartu ke-5 meja).');
     } else if (g.round_stage === 'river') {
         if (isIrlP2p) {
             g.round_stage = 'showdown';
             g.current_turn_index = -1;
-            g.logs.push('👑 Tahap Showdown! Buka kartu fisik di meja & Host pilih pemenang.');
+            g.logs.push('Tahap Showdown! Buka kartu fisik di meja & Host pilih pemenang.');
             broadcastOnlineState();
             render();
             return;
@@ -915,7 +926,7 @@ function resolveOnlineShowdown() {
     g.round_stage = 'hand_ended';
 
     const winnerSummary = g.winners.map(w => `${w.player_name} [${w.hand_desc}] (+${fmt(w.win_amount)} chip)`).join(', ');
-    g.logs.push(`🏆 Bot Bandar: PEMENANG adalah ${winnerSummary}!`);
+    g.logs.push(`Bot Bandar: PEMENANG adalah ${winnerSummary}!`);
     sound.playWinFanfare();
 
     broadcastOnlineState();
@@ -948,7 +959,7 @@ function executeOnlineAction(playerId, actionType, raiseAmt) {
             g.round_stage = 'hand_ended';
             g.current_turn_index = -1;
             g.winners = [{ player_id: winner.id, player_name: winner.name, win_amount: totalWin, hand_desc: 'Semua Lawan Fold' }];
-            g.logs.push(`🏆 ${winner.name} menang pot ${fmt(totalWin)} chip!`);
+            g.logs.push(`${winner.name} menang pot ${fmt(totalWin)} chip!`);
             sound.playWinFanfare();
             broadcastOnlineState();
             render();
@@ -1124,7 +1135,7 @@ function renderWaitingRoom() {
             <button onclick="startOnlineGame()" 
                     ${!canStart ? 'disabled' : ''} 
                     class="btn-start-game">
-                ${canStart ? '🚀 Mulai Permainan (Bot Bandar Kocok Kartu)' : '⏳ Menunggu Minimal 2 Pemain...'}
+                ${canStart ? (r.mode === 'irl_p2p' ? 'Mulai Permainan Sekarang' : 'Mulai Permainan (Bot Bandar)') : 'Menunggu Minimal 2 Pemain...'}
             </button>
         `;
     } else {
@@ -1218,7 +1229,7 @@ function renderGameTable() {
                 <div class="hole-cards-container">
                     ${p.hole_cards.map(c => {
                         if (c.hidden) {
-                            return `<div class="card-item card-back">🂠</div>`;
+                            return `<div class="card-item card-back"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 9h6v6H9z"/></svg></div>`;
                         }
                         return `
                             <div class="card-item ${c.color}">
@@ -1283,7 +1294,7 @@ function renderActionDock() {
         dock.innerHTML = `
             <div class="hand-ended-box">
                 <div style="display: flex; align-items: center; gap: 10px; color: var(--gold);">
-                    <span style="font-size: 26px;">🏆</span>
+                    <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
                     <div>
                         <div style="font-size: 11px; font-weight: 600; text-transform: uppercase; color: var(--gold); letter-spacing: 0.06em;">Pemenang Putaran Ini</div>
                         <div class="winner-names-text">${winText}</div>
@@ -1309,7 +1320,8 @@ function renderActionDock() {
                 </div>
                 ${(isOffline || appState.isHost) ? `
                     <button onclick="openShowdownModal()" class="btn-submit btn-gold" style="width: auto; padding: 12px 24px; margin: 0;">
-                        👑 Pilih Pemenang & Bagi Pot
+                        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="m2 4 3 12h14l3-12-6 7-4-7-4 7-6-7zm3 16h14"/></svg>
+                        <span>Pilih Pemenang &amp; Bagi Pot</span>
                     </button>
                 ` : `<div style="font-size: 13px; color: var(--text-muted);">Menunggu Host memilih pemenang...</div>`}
             </div>
@@ -1482,7 +1494,7 @@ function renderShowdownModal() {
         return `
             <div onclick="toggleWinnerSelection('${p.id}')" class="winner-item ${isSel ? 'selected' : ''}">
                 <div style="display: flex; align-items: center; gap: 10px;">
-                    <span style="font-size: 24px;">${p.avatar}</span>
+                    <span class="seat-avatar" style="width:36px;height:36px;">${p.avatar}</span>
                     <div>
                         <div style="font-weight: 800; font-size: 14px;">${p.name}</div>
                         <div style="font-size: 11px; color: var(--text-dim);">Total commit: ${fmt(p.total_hand_bet)} chip</div>
@@ -1527,7 +1539,7 @@ function executeRebuy(playerId, amt) {
     if (p) {
         p.chips += amt;
         if (p.status === 'busted') p.status = 'active';
-        appState.room.game.logs.push(`💰 Rebuy: ${p.name} mendapatkan ${fmt(amt)} chip baru!`);
+        appState.room.game.logs.push(`Rebuy: ${p.name} mendapatkan ${fmt(amt)} chip baru!`);
         sound.playClink();
         openRebuyModal();
         render();

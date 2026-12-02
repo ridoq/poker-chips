@@ -16,34 +16,36 @@
   <header class="app-header">
     <div class="header-inner">
       <div class="brand-wrapper" onclick="render()">
-        <div class="brand-icon">♠</div>
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C9 7 4 10.5 4 14.5C4 17.5 6.5 19.5 9 19.5C10.4 19.5 11.4 18.8 12 18C12.6 18.8 13.6 19.5 15 19.5C17.5 19.5 20 17.5 20 14.5C20 10.5 15 7 12 2ZM10.5 19.5L9 22H15L13.5 19.5H10.5Z"/></svg>
+        </div>
         <div>
           <div class="brand-title">
             <span>PokerChips</span>
-            <span class="badge-tag">Offline & Online</span>
+            <span class="badge-tag">Offline &amp; Online</span>
           </div>
-          <div class="brand-desc">Virtual chip stack & bot bandar otomatis</div>
+          <div class="brand-desc">Virtual chip stack &amp; bot bandar otomatis</div>
         </div>
       </div>
 
       <!-- Header Quick Actions -->
       <div class="header-actions">
         <button onclick="openCardRankModal()" class="btn-icon-nav" title="Panduan Urutan Kartu Poker (Card Rank)">
-          <span>🏆</span>
+          <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
           <span class="hide-xs">Card Rank</span>
         </button>
         <button onclick="copyRoomLink()" class="btn-icon-nav" title="Salin Link Room">
-          <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path></svg>
+          <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
           <span class="hide-xs">Salin Link</span>
         </button>
         <button onclick="showQRModal()" class="btn-icon-nav" title="Scan QR Code Meja">
-          <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"></path></svg>
+          <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M21 21v.01"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/><path d="M3 12h.01"/><path d="M12 3h.01"/><path d="M12 16v.01"/><path d="M16 12h1"/><path d="M21 12v.01"/><path d="M12 21v-1"/></svg>
         </button>
         <button onclick="openRebuyModal()" class="btn-icon-nav" title="Top-up / Rebuy Chip">
-          🪙
+          <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/></svg>
         </button>
         <button onclick="leaveRoom()" class="btn-icon-nav btn-danger-nav" title="Keluar Room">
-          ✕
+          <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
         </button>
       </div>
     </div>
@@ -60,13 +62,16 @@
         <!-- Tri Mode Toggle -->
         <div class="mode-toggle-bar">
           <button id="tabOffline" onclick="switchMode('offline')" class="btn-mode-tab active">
-            <span>🎲 Offline (1 Meja)</span>
+            <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M8 8h.01"/><path d="M16 8h.01"/><path d="M8 16h.01"/><path d="M16 16h.01"/><path d="M12 12h.01"/></svg>
+            <span>Offline (1 Meja)</span>
           </button>
           <button id="tabIrlP2p" onclick="switchMode('irl_p2p')" class="btn-mode-tab">
-            <span>📱 Offline Multi-HP (Kartu Fisik)</span>
+            <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></svg>
+            <span>Offline Multi-HP (Kartu Fisik)</span>
           </button>
           <button id="tabOnline" onclick="switchMode('online')" class="btn-mode-tab">
-            <span>🌐 Online (Bot Bandar)</span>
+            <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
+            <span>Online (Bot Bandar)</span>
           </button>
         </div>
 
@@ -81,10 +86,12 @@
       <!-- PANEL 1: MODE OFFLINE (COMPANION CHIP 1 LAYAR MEJA) -->
       <div id="panelOffline" class="card-box" style="max-width: 620px; margin: 0 auto; width: 100%;">
         <div class="card-header-bar">
-          <div class="card-icon-badge emerald">🎲</div>
+          <div class="card-icon-badge emerald">
+            <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M8 8h.01"/><path d="M16 16h.01"/><path d="M12 12h.01"/></svg>
+          </div>
           <div>
             <h2 class="card-title">Mode Offline (1 Layar Meja Tengah)</h2>
-            <p class="card-subtitle">Kartu remi fisik dipegang masing-masing pemain, chip & pot dikelola di sini</p>
+            <p class="card-subtitle">Kartu remi fisik dipegang masing-masing pemain, chip &amp; pot dikelola di sini</p>
           </div>
         </div>
 
@@ -140,8 +147,8 @@
         </div>
 
         <div class="tip-box" style="margin-top: 16px;">
-          <span>💡</span>
-          <span>Taruh laptop / tablet ini di tengah meja tongkrongan. Tombol aksi Check, Call, Raise, Fold tinggal dipencet pemain yang sedang dapat giliran!</span>
+          <svg width="16" height="16" style="flex-shrink:0;" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+          <span>Taruh laptop / tablet ini di tengah meja tongkrongan. Tombol aksi Check, Call, Raise, Fold tinggal dipencet pemain yang sedang dapat giliran.</span>
         </div>
       </div>
 
@@ -151,10 +158,12 @@
         <div class="card-box">
           <div>
             <div class="card-header-bar">
-              <div class="card-icon-badge gold">🤖</div>
+              <div class="card-icon-badge emerald">
+                <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></svg>
+              </div>
               <div>
-                <h2 class="card-title">Buat Room Online</h2>
-                <p class="card-subtitle">Host Meja + Bot Bandar otomatis kocok kartu</p>
+                <h2 class="card-title">Buat Room</h2>
+                <p class="card-subtitle">Host Meja &amp; Pengaturan Chip</p>
               </div>
             </div>
 
@@ -201,8 +210,8 @@
           </div>
 
           <div class="tip-box">
-            <span>🤖</span>
-            <span>Bot Bandar otomatis membagikan 2 kartu rahasia ke HP masing-masing dan 5 kartu meja (Flop, Turn, River)!</span>
+            <svg width="16" height="16" style="flex-shrink:0;" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+            <span>Bagikan tautan room agar tiap pemain mengontrol taruhan &amp; aksi dari perangkat masing-masing.</span>
           </div>
         </div>
 
@@ -210,10 +219,12 @@
         <div class="card-box">
           <div>
             <div class="card-header-bar">
-              <div class="card-icon-badge blue">📱</div>
+              <div class="card-icon-badge blue">
+                <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></svg>
+              </div>
               <div>
-                <h2 class="card-title">Gabung Room Online</h2>
-                <p class="card-subtitle">Masuk lewat HP via kode room atau link teman</p>
+                <h2 class="card-title">Gabung Room</h2>
+                <p class="card-subtitle">Masuk lewat HP via kode room atau tautan teman</p>
               </div>
             </div>
 
@@ -236,8 +247,8 @@
           </div>
 
           <div class="tip-box">
-            <span>🌐</span>
-            <span>Peer-to-Peer WebRTC langsung antar HP tanpa server perantara. Super cepat dan bebas delay!</span>
+            <svg width="16" height="16" style="flex-shrink:0;" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
+            <span>Koneksi Peer-to-Peer WebRTC langsung antar perangkat tanpa server perantara.</span>
           </div>
         </div>
       </div>
@@ -308,7 +319,7 @@
         <div class="felt-pot-center">
           <div class="pot-label">TOTAL POT DI MEJA</div>
           <div class="pot-number-row">
-            <span style="font-size: 28px;">🪙</span>
+            <svg width="26" height="26" style="color: var(--apple-green);" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/></svg>
             <span id="mainPotAmount" class="pot-number mono">0</span>
             <span class="pot-currency">CHIP</span>
           </div>
@@ -350,10 +361,15 @@
     <div class="modal-content card-rank-modal">
       <div class="modal-header">
         <div>
-          <h3 style="margin:0; font-size:17px; color:var(--gold);">🏆 Panduan Urutan Kartu Poker (Card Rank)</h3>
+          <h3 style="margin:0; font-size:17px; display:flex; align-items:center; gap:8px;">
+            <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+            <span>Panduan Urutan Kartu Poker (Card Rank)</span>
+          </h3>
           <p style="margin:4px 0 0; font-size:12px; color:var(--text-muted);">Dari kombinasi tertinggi (#1) hingga terendah (#10)</p>
         </div>
-        <button onclick="closeCardRankModal()" class="btn-close-modal" aria-label="Tutup">&times;</button>
+        <button onclick="closeCardRankModal()" class="btn-close-modal" aria-label="Tutup">
+          <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
       </div>
       <div class="card-rank-list">
         <div class="rank-row"><span class="rank-num">#1</span><div class="rank-info"><strong>Royal Flush</strong><small>10-J-Q-K-A suit sama</small></div><div class="rank-cards"><span class="rc-black">10<b>♠</b></span><span class="rc-black">J<b>♠</b></span><span class="rc-black">Q<b>♠</b></span><span class="rc-black">K<b>♠</b></span><span class="rc-black">A<b>♠</b></span></div></div>
@@ -375,10 +391,12 @@
     <div class="modal-content">
       <div class="modal-header-bar">
         <h3 class="modal-header-title">
-          <span>🔥</span>
+          <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>
           <span>Tentukan Jumlah Raise</span>
         </h3>
-        <button onclick="closeRaiseModal()" class="btn-close-modal">✕</button>
+        <button onclick="closeRaiseModal()" class="btn-close-modal" aria-label="Tutup">
+          <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
       </div>
 
       <div class="raise-display-box">
@@ -409,10 +427,12 @@
     <div class="modal-content">
       <div class="modal-header-bar">
         <h3 class="modal-header-title">
-          <span>👑</span>
+          <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="m2 4 3 12h14l3-12-6 7-4-7-4 7-6-7zm3 16h14"/></svg>
           <span>Pilih Pemenang Showdown</span>
         </h3>
-        <button onclick="closeShowdownModal()" class="btn-close-modal">✕</button>
+        <button onclick="closeShowdownModal()" class="btn-close-modal" aria-label="Tutup">
+          <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
       </div>
 
       <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 14px; line-height: 1.4;">
@@ -437,10 +457,12 @@
     <div class="modal-content">
       <div class="modal-header-bar">
         <h3 class="modal-header-title">
-          <span>🪙</span>
+          <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/></svg>
           <span>Isi Ulang / Rebuy Chip</span>
         </h3>
-        <button onclick="closeRebuyModal()" class="btn-close-modal">✕</button>
+        <button onclick="closeRebuyModal()" class="btn-close-modal" aria-label="Tutup">
+          <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
       </div>
 
       <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 14px; line-height: 1.4;">
@@ -454,7 +476,9 @@
   <!-- Modal: QR Code Meja -->
   <div id="qrModal" class="modal-overlay hidden">
     <div class="modal-content" style="text-align: center; max-width: 360px;">
-      <button onclick="closeQRModal()" class="btn-close-modal" style="position: absolute; top: 16px; right: 16px;">✕</button>
+      <button onclick="closeQRModal()" class="btn-close-modal" aria-label="Tutup" style="position: absolute; top: 16px; right: 16px;">
+        <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+      </button>
 
       <h3 style="font-size: 17px; font-weight: 800; margin-bottom: 4px;">Scan untuk Masuk Meja</h3>
       <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 16px;">Buka kamera HP teman dan scan QR berikut:</p>
