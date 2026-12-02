@@ -159,7 +159,8 @@ const appState = {
     unreadChats: 0,
     lastChatCount: 0,
     isChatOpen: false,
-    podiumShown: false
+    podiumShown: false,
+    seatChatBubbles: {}
 };
 
 function getClientUid() {
@@ -1496,6 +1497,8 @@ function render() {
 
     viewLobby.classList.add('hidden');
 
+    syncChatUI();
+
     if (appState.room.game.round_stage === 'waiting') {
         viewWaiting.classList.remove('hidden');
         viewGame.classList.add('hidden');
@@ -1505,8 +1508,6 @@ function render() {
         viewGame.classList.remove('hidden');
         renderGameTable();
     }
-
-    syncChatUI();
 
     if (appState.room.tournamentEnded && appState.room.podiumWinners?.length > 0 && !appState.podiumShown) {
         appState.podiumShown = true;
@@ -1719,8 +1720,14 @@ function renderGameTable() {
             `;
         }
 
+        const activeBubble = appState.seatChatBubbles[p.id];
+        const bubbleHtml = (activeBubble && activeBubble.expiresAt > Date.now())
+            ? `<div class="seat-chat-bubble">${escapeHtmlSafe(activeBubble.text)}</div>`
+            : '';
+
         return `
             <div class="seat-card ${statusClass} ${isTurn ? 'active-turn' : ''}">
+                ${bubbleHtml}
                 <div class="dealer-badges-pos">
                     ${isDealer ? '<span class="chip-token-badge token-d" title="Dealer Button">D</span>' : ''}
                     ${isSB ? '<span class="chip-token-badge token-sb" title="Small Blind">SB</span>' : ''}
@@ -2207,6 +2214,8 @@ window.addEventListener('DOMContentLoaded', () => {
             appState.myPlayerId = saved.playerId;
             appState.isHost = true;
             appState.mode = saved.mode || 'online';
+            appState.lastChatCount = (saved.roomSnapshot.chats || []).length;
+            appState.unreadChats = 0;
 
             initPeerHost(saved.roomCode);
 
@@ -2350,14 +2359,42 @@ function renderHistoryModal() {
     `).join('');
 }
 
+function triggerSeatChatBubble(msg) {
+    if (!msg || !msg.senderId) return;
+    const prev = appState.seatChatBubbles[msg.senderId];
+    if (prev && prev.timerId) {
+        clearTimeout(prev.timerId);
+    }
+
+    const senderId = msg.senderId;
+    const timerId = setTimeout(() => {
+        if (appState.seatChatBubbles[senderId]?.timerId === timerId) {
+            delete appState.seatChatBubbles[senderId];
+            if (appState.room && appState.room.game.round_stage !== 'waiting') {
+                renderGameTable();
+            }
+        }
+    }, 5000);
+
+    appState.seatChatBubbles[senderId] = {
+        text: msg.text,
+        expiresAt: Date.now() + 5000,
+        timerId: timerId
+    };
+}
+
 function syncChatUI() {
     const r = appState.room;
     if (!r) return;
     const chats = r.chats || [];
     const delta = chats.length - appState.lastChatCount;
 
-    if (delta > 0 && !appState.isChatOpen) {
-        appState.unreadChats += delta;
+    if (delta > 0) {
+        const newMsgs = chats.slice(appState.lastChatCount);
+        newMsgs.forEach(m => triggerSeatChatBubble(m));
+        if (!appState.isChatOpen) {
+            appState.unreadChats += delta;
+        }
     }
     appState.lastChatCount = chats.length;
 
