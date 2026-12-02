@@ -905,3 +905,42 @@ body {
 .btn-kick-seat:hover {
   background: rgba(215, 0, 21, 0.18);
 }
+
+/* Show / Hide My Cards Toggle & Real-Time Card Rank Modal Match */
+.btn-toggle-cards {
+  background: #F5F5F7;
+  color: var(--text-main);
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-radius: 980px;
+  padding: 5px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 140ms ease-out, border-color 140ms ease-out, color 140ms ease-out;
+}
+.btn-toggle-cards:hover {
+  background: #E8E8ED;
+}
+.btn-toggle-cards.is-shown {
+  background: var(--poker-green-tint);
+  color: var(--poker-green);
+  border-color: rgba(13, 110, 78, 0.28);
+}
+
+.rank-row.active-hand-match {
+  background: rgba(13, 110, 78, 0.08) !important;
+  border: 1.5px solid var(--poker-green) !important;
+  box-shadow: 0 2px 10px rgba(13, 110, 78, 0.1);
+}
+.rank-row.active-hand-match .rank-info strong {
+  color: var(--poker-green) !important;
+}
+.rank-cards span.card-rank-match {
+  border: 2px solid var(--poker-green) !important;
+  box-shadow: 0 0 0 2px rgba(13, 110, 78, 0.22) !important;
+  transform: translateY(-2px);
+}

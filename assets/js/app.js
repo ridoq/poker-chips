@@ -153,7 +153,9 @@ const appState = {
     selectedWinners: new Set(),
     activeRaiseAmount: 0,
     isTurnAlerted: false,
-    isJoining: false
+    isJoining: false,
+    showMyCards: false,
+    lastTrackedHand: 0
 };
 
 function getClientUid() {
@@ -870,6 +872,8 @@ function startOnlineGame() {
     const r = appState.room;
     const g = r.game;
     g.hand_number += 1;
+    appState.showMyCards = false;
+    appState.lastTrackedHand = g.hand_number;
 
     const isIrlP2p = r.mode === 'irl_p2p';
 
@@ -1195,6 +1199,8 @@ function connectToRoomAsClient(roomCode, playerName, knownPlayerId = '', isAutoR
                 appState.isHost = false;
                 appState.room = data.room;
                 appState.mode = data.room.mode || appState.mode;
+                appState.lastTrackedHand = data.room.game?.hand_number || 0;
+                appState.showMyCards = false;
 
                 const url = new URL(window.location.href);
                 url.searchParams.set('room', data.room.code);
@@ -1221,6 +1227,11 @@ function connectToRoomAsClient(roomCode, playerName, knownPlayerId = '', isAutoR
                 render();
                 showToast(data.message || 'Anda dikeluarkan dari meja oleh Host.', 'error');
             } else if (data.type === 'STATE_UPDATE') {
+                const incomingHand = data.room?.game?.hand_number || 0;
+                if (incomingHand !== appState.lastTrackedHand) {
+                    appState.lastTrackedHand = incomingHand;
+                    appState.showMyCards = false;
+                }
                 appState.room = data.room;
                 render();
             }
@@ -1366,18 +1377,19 @@ function renderGameTable() {
 
     // Evaluate live Card Rank for current user (Real-time) and Winners (at hand_ended)
     const myPlayer = r.players.find(p => p.id === appState.myPlayerId);
+    const isHandEnded = g.round_stage === 'hand_ended';
+    const isMyCardsVisible = g.round_stage === 'showdown' || isHandEnded || appState.showMyCards;
     let myLiveEval = null;
-    if (isOnline && myPlayer && myPlayer.hole_cards && myPlayer.hole_cards.length > 0 && !myPlayer.hole_cards[0].hidden) {
+    if (isOnline && isMyCardsVisible && myPlayer && myPlayer.hole_cards && myPlayer.hole_cards.length > 0 && !myPlayer.hole_cards[0].hidden) {
         myLiveEval = evaluate7Cards([...myPlayer.hole_cards, ...(r.community_cards || [])]);
     }
 
-    const isHandEnded = g.round_stage === 'hand_ended';
     const winnerBoardMatchSet = new Set();
     if (isOnline && isHandEnded && g.winners) {
         g.winners.forEach(w => (w.matched_ids || []).forEach(id => winnerBoardMatchSet.add(id)));
     }
     const myBoardMatchSet = new Set();
-    if (isOnline && !isHandEnded && myLiveEval && myLiveEval.rank >= 2) {
+    if (isOnline && !isHandEnded && isMyCardsVisible && myLiveEval && myLiveEval.rank >= 2) {
         (myLiveEval.matchedIds || []).forEach(id => myBoardMatchSet.add(id));
     }
 
@@ -1439,11 +1451,11 @@ function renderGameTable() {
             statusBadge = '<span class="tag-badge tag-busted">BUSTED</span>';
         }
 
-        // Render Hole Cards + Real-time / Winning Card Rank if in Online mode
-        // Host & Clients only see their own hole cards until Showdown / Hand Ended
+        // Render Hole Cards + Real-time / Winning Card Rank + Show/Hide Toggle if in Online mode
+        // Host & Clients only see their own hole cards when Show Card is toggled, or at Showdown / Hand Ended
         let holeCardsHtml = '';
         if (isOnline && p.hole_cards && p.hole_cards.length > 0) {
-            const canShowCards = isMe || g.round_stage === 'showdown' || isHandEnded;
+            const canShowCards = g.round_stage === 'showdown' || isHandEnded || (isMe && appState.showMyCards);
             const winInfo = isHandEnded && g.winners ? g.winners.find(w => w.player_id === p.id) : null;
             let pEval = null;
             if (canShowCards && !p.hole_cards[0].hidden) {
@@ -1455,7 +1467,7 @@ function renderGameTable() {
                 if (winInfo && winInfo.matched_ids) {
                     winInfo.matched_ids.forEach(id => seatHighlightSet.add(id));
                 }
-            } else if (isMe && pEval && pEval.rank >= 2) {
+            } else if (isMe && appState.showMyCards && pEval && pEval.rank >= 2) {
                 (pEval.matchedIds || []).forEach(id => seatHighlightSet.add(id));
             }
 
@@ -1466,6 +1478,14 @@ function renderGameTable() {
                 const isMatched = !isHandEnded && pEval.rank >= 2;
                 rankLabelHtml = `<div class="live-rank-label ${isMatched ? 'matched' : ''}">${pEval.rankName}</div>`;
             }
+
+            const toggleBtnHtml = (isMe && !isHandEnded && g.round_stage !== 'showdown') ? `
+                <button type="button" onclick="toggleShowMyCards()" class="btn-toggle-cards ${appState.showMyCards ? 'is-shown' : ''}" title="${appState.showMyCards ? 'Sembunyikan kartu Anda' : 'Lihat kartu Anda'}">
+                    ${appState.showMyCards
+                        ? '<svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg><span>Hide Card</span>'
+                        : '<svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg><span>Show Card</span>'}
+                </button>
+            ` : '';
 
             holeCardsHtml = `
                 <div class="hole-cards-container">
@@ -1482,6 +1502,7 @@ function renderGameTable() {
                             </div>
                         `;
                     }).join('')}
+                    ${toggleBtnHtml}
                 </div>
                 ${rankLabelHtml}
             `;
@@ -1531,6 +1552,7 @@ function renderGameTable() {
     }
 
     renderActionDock();
+    updateCardRankModalHighlight();
 }
 
 function renderActionDock() {
@@ -1983,10 +2005,56 @@ window.addEventListener('DOMContentLoaded', () => {
     render();
 });
 
-// Card Rank Guide Modal
+function toggleShowMyCards() {
+    appState.showMyCards = !appState.showMyCards;
+    render();
+}
+
+// Card Rank Guide Modal & Real-Time Highlight
+function updateCardRankModalHighlight() {
+    const rows = document.querySelectorAll('#cardRankModal .rank-row');
+    if (!rows.length) return;
+
+    // Clear previous highlights
+    rows.forEach(row => {
+        row.classList.remove('active-hand-match');
+        row.querySelectorAll('.rank-cards span').forEach(sp => sp.classList.remove('card-rank-match'));
+    });
+
+    const r = appState.room;
+    if (!r || r.mode !== 'online') return;
+    const g = r.game;
+    const myPlayer = r.players.find(p => p.id === appState.myPlayerId);
+    const isHandEnded = g.round_stage === 'hand_ended';
+    const isRevealed = g.round_stage === 'showdown' || isHandEnded || appState.showMyCards;
+
+    let activeRank = 0;
+    if (isHandEnded && g.winners && g.winners.length > 0 && g.winners[0].hand_desc) {
+        const winPlayer = r.players.find(p => p.id === g.winners[0].player_id);
+        if (winPlayer && winPlayer.hole_cards && !winPlayer.hole_cards[0].hidden) {
+            activeRank = evaluate7Cards([...winPlayer.hole_cards, ...(r.community_cards || [])]).rank;
+        }
+    } else if (isRevealed && myPlayer && myPlayer.hole_cards && myPlayer.hole_cards.length > 0 && !myPlayer.hole_cards[0].hidden) {
+        activeRank = evaluate7Cards([...myPlayer.hole_cards, ...(r.community_cards || [])]).rank;
+    }
+
+    if (activeRank > 0) {
+        const targetRow = document.querySelector(`#cardRankModal .rank-row[data-hand-rank="${activeRank}"]`);
+        if (targetRow) {
+            targetRow.classList.add('active-hand-match');
+            targetRow.querySelectorAll('.rank-cards span.is-core').forEach(sp => {
+                sp.classList.add('card-rank-match');
+            });
+        }
+    }
+}
+
 function openCardRankModal() {
     const modal = document.getElementById('cardRankModal');
-    if (modal) modal.classList.remove('hidden');
+    if (modal) {
+        updateCardRankModalHighlight();
+        modal.classList.remove('hidden');
+    }
 }
 
 function closeCardRankModal() {

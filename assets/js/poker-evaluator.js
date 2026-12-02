@@ -113,7 +113,7 @@ function evaluate7Cards(cards) {
                     .filter(Boolean);
 
                 if (high === 14) {
-                    return { rank: 9, rankName: 'Royal Flush', score: 9000000 + high, matchedIds };
+                    return { rank: 10, rankName: 'Royal Flush', score: 9000000 + high, matchedIds };
                 }
                 return { rank: 9, rankName: `Straight Flush (${cardLabel(high)} High)`, score: 9000000 + high, matchedIds };
             }
