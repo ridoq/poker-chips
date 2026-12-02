@@ -53,17 +53,24 @@ function shuffleDeck(deck) {
     return d;
 }
 
+// Strict non-overlapping score encoding:
+// rank * 10,000,000 + base-16 encoded tie-breakers (max tie subscore = 978,670 < 1,000,000)
+function encodeScore(rank, t1 = 0, t2 = 0, t3 = 0, t4 = 0, t5 = 0) {
+    return rank * 10000000 + (t1 * 65536) + (t2 * 4096) + (t3 * 256) + (t4 * 16) + t5;
+}
+
 // Evaluate 2 to 7 cards to find the best poker hand and matched card IDs
 // Hand Ranks:
-// 9: Straight Flush / Royal Flush
-// 8: Four of a Kind
-// 7: Full House
-// 6: Flush
-// 5: Straight
-// 4: Three of a Kind
-// 3: Two Pair
-// 2: One Pair
-// 1: High Card
+// 10: Royal Flush
+//  9: Straight Flush
+//  8: Four of a Kind
+//  7: Full House
+//  6: Flush
+//  5: Straight
+//  4: Three of a Kind
+//  3: Two Pair
+//  2: One Pair
+//  1: High Card
 function evaluate7Cards(cards) {
     if (!cards || cards.length < 2) {
         return { rank: 0, rankName: 'Kartu Belum Lengkap', score: 0, matchedIds: [] };
@@ -113,23 +120,23 @@ function evaluate7Cards(cards) {
                     .filter(Boolean);
 
                 if (high === 14) {
-                    return { rank: 10, rankName: 'Royal Flush', score: 9000000 + high, matchedIds };
+                    return { rank: 10, rankName: 'Royal Flush', score: encodeScore(10, high), matchedIds };
                 }
-                return { rank: 9, rankName: `Straight Flush (${cardLabel(high)} High)`, score: 9000000 + high, matchedIds };
+                return { rank: 9, rankName: `Straight Flush (${cardLabel(high)} High)`, score: encodeScore(9, high), matchedIds };
             }
         }
     }
 
     // Check Four of a Kind
-    for (const val in valueCounts) {
-        if (valueCounts[val] === 4) {
-            const quadVal = parseInt(val);
+    const sortedVals = Object.keys(valueCounts).map(Number).sort((a, b) => b - a);
+    for (const quadVal of sortedVals) {
+        if (valueCounts[quadVal] === 4) {
             const kicker = sorted.find(c => c.val !== quadVal)?.val || 0;
             const matchedIds = sorted.filter(c => c.val === quadVal).map(c => c.id);
             return {
                 rank: 8,
                 rankName: `Four of a Kind (${cardLabel(quadVal)}s)`,
-                score: 8000000 + quadVal * 100 + kicker,
+                score: encodeScore(8, quadVal, kicker),
                 matchedIds
             };
         }
@@ -138,7 +145,6 @@ function evaluate7Cards(cards) {
     // Check Full House (Three of a kind + Pair)
     let tripVal = null;
     let pairVal = null;
-    const sortedVals = Object.keys(valueCounts).map(Number).sort((a, b) => b - a);
 
     for (const val of sortedVals) {
         if (valueCounts[val] >= 3 && tripVal === null) {
@@ -154,7 +160,7 @@ function evaluate7Cards(cards) {
         return {
             rank: 7,
             rankName: `Full House (${cardLabel(tripVal)}s full of ${cardLabel(pairVal)}s)`,
-            score: 7000000 + tripVal * 100 + pairVal,
+            score: encodeScore(7, tripVal, pairVal),
             matchedIds: [...tripIds, ...pairIds]
         };
     }
@@ -162,11 +168,10 @@ function evaluate7Cards(cards) {
     // Check Flush
     if (flushSuit) {
         const top5 = suitCards[flushSuit].slice(0, 5);
-        const score = 6000000 + top5[0].val * 10000 + top5[1].val * 1000 + top5[2].val * 100 + top5[3].val * 10 + top5[4].val;
         return {
             rank: 6,
             rankName: `Flush (${cardLabel(top5[0].val)} High)`,
-            score: score,
+            score: encodeScore(6, top5[0].val, top5[1].val, top5[2].val, top5[3].val, top5[4].val),
             matchedIds: top5.map(c => c.id)
         };
     }
@@ -194,7 +199,7 @@ function evaluate7Cards(cards) {
             return {
                 rank: 5,
                 rankName: `Straight (${cardLabel(high)} High)`,
-                score: 5000000 + high,
+                score: encodeScore(5, high),
                 matchedIds
             };
         }
@@ -203,12 +208,11 @@ function evaluate7Cards(cards) {
     // Check Three of a Kind
     if (tripVal !== null) {
         const kickers = sorted.filter(c => c.val !== tripVal).slice(0, 2);
-        const score = 4000000 + tripVal * 10000 + (kickers[0]?.val || 0) * 100 + (kickers[1]?.val || 0);
         const matchedIds = sorted.filter(c => c.val === tripVal).map(c => c.id);
         return {
             rank: 4,
             rankName: `Three of a Kind (${cardLabel(tripVal)}s)`,
-            score: score,
+            score: encodeScore(4, tripVal, kickers[0]?.val || 0, kickers[1]?.val || 0),
             matchedIds
         };
     }
@@ -223,7 +227,7 @@ function evaluate7Cards(cards) {
         return {
             rank: 3,
             rankName: `Two Pair (${cardLabel(highPair)}s and ${cardLabel(lowPair)}s)`,
-            score: 3000000 + highPair * 10000 + lowPair * 100 + kicker,
+            score: encodeScore(3, highPair, lowPair, kicker),
             matchedIds
         };
     }
@@ -232,25 +236,21 @@ function evaluate7Cards(cards) {
     if (pairs.length === 1) {
         const pair = pairs[0];
         const kickers = sorted.filter(c => c.val !== pair).slice(0, 3);
-        const score = 2000000 + pair * 100000 + (kickers[0]?.val || 0) * 1000 + (kickers[1]?.val || 0) * 100 + (kickers[2]?.val || 0);
         const matchedIds = sorted.filter(c => c.val === pair).map(c => c.id);
         return {
             rank: 2,
             rankName: `One Pair (${cardLabel(pair)}s)`,
-            score: score,
+            score: encodeScore(2, pair, kickers[0]?.val || 0, kickers[1]?.val || 0, kickers[2]?.val || 0),
             matchedIds
         };
     }
 
     // High Card
     const top5 = sorted.slice(0, 5);
-    let hcScore = 1000000;
-    const weights = [10000, 1000, 100, 10, 1];
-    top5.forEach((c, idx) => { hcScore += c.val * (weights[idx] || 1); });
     return {
         rank: 1,
         rankName: `High Card (${cardLabel(top5[0].val)})`,
-        score: hcScore,
+        score: encodeScore(1, top5[0]?.val || 0, top5[1]?.val || 0, top5[2]?.val || 0, top5[3]?.val || 0, top5[4]?.val || 0),
         matchedIds: [top5[0].id]
     };
 }

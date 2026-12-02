@@ -155,7 +155,11 @@ const appState = {
     isTurnAlerted: false,
     isJoining: false,
     showMyCards: false,
-    lastTrackedHand: 0
+    lastTrackedHand: 0,
+    unreadChats: 0,
+    lastChatCount: 0,
+    isChatOpen: false,
+    podiumShown: false
 };
 
 function getClientUid() {
@@ -302,6 +306,11 @@ function startOfflineGame() {
     appState.room = {
         mode: 'offline',
         code: 'MEJA-OFFLINE',
+        handHistory: [],
+        chats: [],
+        eliminationOrder: [],
+        podiumWinners: [],
+        tournamentEnded: false,
         settings: {
             starting_chips: startingChips,
             initial_sb: initialSB,
@@ -376,7 +385,11 @@ function initNextHandOffline() {
     });
 
     if (eligible < 2) {
-        showToast('Minimal 2 pemain harus memiliki chip! Silakan Rebuy pemain yang kehabisan chip.', 'warning');
+        if (r.tournamentEnded && r.podiumWinners?.length) {
+            openPodiumModal();
+        } else {
+            showToast('Minimal 2 pemain harus memiliki chip! Silakan Rebuy pemain yang kehabisan chip.', 'warning');
+        }
         return;
     }
 
@@ -493,6 +506,68 @@ function advanceBettingStage() {
     }
 }
 
+function finalizeHandOutcome(totalPot) {
+    const r = appState.room;
+    if (!r) return;
+    const g = r.game;
+
+    if (!r.handHistory) r.handHistory = [];
+    if (!r.eliminationOrder) r.eliminationOrder = [];
+
+    // 1. Save to Hand History
+    r.handHistory.unshift({
+        handNumber: g.hand_number,
+        potWon: totalPot,
+        isOnline: r.mode === 'online',
+        communityCards: r.community_cards ? [...r.community_cards] : [],
+        winners: (g.winners || []).map(w => ({
+            name: w.player_name,
+            amount: w.win_amount,
+            desc: w.hand_desc || 'Menang'
+        }))
+    });
+    if (r.handHistory.length > 25) r.handHistory.pop();
+
+    // 2. Track newly busted players (chips === 0) in elimination order
+    r.players.forEach(p => {
+        if (p.chips <= 0) {
+            p.chips = 0;
+            p.status = 'busted';
+            const alreadyRecorded = r.eliminationOrder.some(e => e.player_id === p.id);
+            if (!alreadyRecorded) {
+                r.eliminationOrder.push({
+                    player_id: p.id,
+                    name: p.name,
+                    avatar: p.avatar,
+                    eliminatedHand: g.hand_number
+                });
+            }
+        }
+    });
+
+    // 3. Check if tournament ended (only 1 player remaining with chips > 0)
+    const survivors = r.players.filter(p => p.chips > 0);
+    if (r.players.length >= 2 && survivors.length === 1) {
+        r.tournamentEnded = true;
+        const champion = survivors[0];
+        const secondPlace = r.eliminationOrder[r.eliminationOrder.length - 1];
+        const thirdPlace = r.eliminationOrder.length >= 2 ? r.eliminationOrder[r.eliminationOrder.length - 2] : null;
+
+        r.podiumWinners = [
+            { rank: 1, name: champion.name, avatar: champion.avatar, chips: champion.chips, note: 'Juara Utama (Bertahan Terakhir)' }
+        ];
+        if (secondPlace) {
+            r.podiumWinners.push({ rank: 2, name: secondPlace.name, avatar: secondPlace.avatar, chips: 0, note: `Tereliminasi di Putaran #${secondPlace.eliminatedHand}` });
+        }
+        if (thirdPlace) {
+            r.podiumWinners.push({ rank: 3, name: thirdPlace.name, avatar: thirdPlace.avatar, chips: 0, note: `Tereliminasi di Putaran #${thirdPlace.eliminatedHand}` });
+        }
+    } else if (survivors.length >= 2) {
+        r.tournamentEnded = false;
+        r.podiumWinners = [];
+    }
+}
+
 // Execute Player Action (Offline)
 function executePlayerActionOffline(actionType, raiseAmt = 0) {
     const r = appState.room;
@@ -501,6 +576,14 @@ function executePlayerActionOffline(actionType, raiseAmt = 0) {
     if (turnIdx === -1) return;
 
     const player = r.players[turnIdx];
+    if (!player || player.status !== 'active') {
+        const nextValid = getNextActivePlayer(turnIdx);
+        if (nextValid === -1) advanceBettingStage();
+        else g.current_turn_index = nextValid;
+        render();
+        return;
+    }
+
     const highest = g.current_highest_bet;
     const diff = highest - player.current_bet;
 
@@ -521,8 +604,9 @@ function executePlayerActionOffline(actionType, raiseAmt = 0) {
             g.current_round_pot = 0;
             g.round_stage = 'hand_ended';
             g.current_turn_index = -1;
-            g.winners = [{ player_id: winner.id, player_name: winner.name, win_amount: totalWin }];
+            g.winners = [{ player_id: winner.id, player_name: winner.name, win_amount: totalWin, hand_desc: 'Semua Lawan Fold' }];
             g.logs.push(`Semua lawan FOLD! ${winner.name} memenangkan pot ${fmt(totalWin)} chip!`);
+            finalizeHandOutcome(totalWin);
             sound.playWinFanfare();
             render();
             return;
@@ -577,11 +661,11 @@ function executePlayerActionOffline(actionType, raiseAmt = 0) {
         g.acted_players.push(player.id);
     }
 
-    // Check if betting round complete
+    // Check if betting round complete (do not advance prematurely while another active player still needs to call an All-In)
     const activeNonAllin = r.players.filter(p => p.status === 'active');
     const allMatched = activeNonAllin.every(p => g.acted_players.includes(p.id) && p.current_bet === g.current_highest_bet);
 
-    if (allMatched || activeNonAllin.length <= 1) {
+    if (activeNonAllin.length === 0 || allMatched) {
         advanceBettingStage();
     } else {
         g.current_turn_index = getNextActivePlayer(turnIdx);
@@ -630,6 +714,7 @@ function settleWinnerOffline() {
 
     const names = g.winners.map(w => `${w.player_name} (+${fmt(w.win_amount)} chip)`).join(', ');
     g.logs.push(`PEMENANG: ${names}! Pot dibagikan.`);
+    finalizeHandOutcome(totalPot);
     sound.playWinFanfare();
 
     appState.selectedWinners.clear();
@@ -659,11 +744,19 @@ function handleCreateOnlineRoom(e) {
     const hostPlayerId = 'p_host_' + Math.random().toString(36).substr(2, 6);
 
     const roomMode = appState.mode === 'irl_p2p' ? 'irl_p2p' : 'online';
+    appState.podiumShown = false;
+    appState.unreadChats = 0;
+    appState.lastChatCount = 0;
     appState.room = {
         mode: roomMode,
         code: roomCode,
         deck: [],
         community_cards: [],
+        handHistory: [],
+        chats: [],
+        eliminationOrder: [],
+        podiumWinners: [],
+        tournamentEnded: false,
         settings: {
             starting_chips: startingChips,
             initial_sb: initialSB,
@@ -834,6 +927,22 @@ function handleHostIncomingMessage(conn, data) {
     } else if (data.type === 'ACTION') {
         // Player executes action
         executeOnlineAction(data.playerId, data.action, data.amount);
+    } else if (data.type === 'CHAT') {
+        const cleanText = String(data.text || '').trim().slice(0, 200);
+        if (!cleanText) return;
+        const sender = appState.room.players.find(p => p.id === data.playerId);
+        const chatMsg = {
+            id: Date.now() + '_' + Math.random().toString(36).substr(2, 5),
+            senderId: data.playerId,
+            senderName: sender ? sender.name : (data.playerName || 'Pemain'),
+            text: cleanText,
+            time: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+        };
+        if (!appState.room.chats) appState.room.chats = [];
+        appState.room.chats.push(chatMsg);
+        if (appState.room.chats.length > 60) appState.room.chats.shift();
+        broadcastOnlineState();
+        render();
     }
 }
 
@@ -864,13 +973,27 @@ function broadcastOnlineState() {
 
 // Bot Bandar: Deal Cards & Start Online Hand
 function startOnlineGame() {
-    if (appState.room.players.length < 2) {
-        showToast('Minimal butuh 2 pemain untuk bermain online!', 'warning');
+    const r = appState.room;
+    const g = r.game;
+
+    let eligible = 0;
+    r.players.forEach(p => {
+        if (p.chips > 0) eligible++;
+    });
+
+    if (r.players.length < 2) {
+        showToast('Minimal butuh 2 pemain untuk bermain!', 'warning');
+        return;
+    }
+    if (eligible < 2) {
+        if (r.tournamentEnded && r.podiumWinners?.length) {
+            openPodiumModal();
+        } else {
+            showToast('Minimal 2 pemain harus memiliki chip! Silakan Rebuy atau mulai room baru.', 'warning');
+        }
         return;
     }
 
-    const r = appState.room;
-    const g = r.game;
     g.hand_number += 1;
     appState.showMyCards = false;
     appState.lastTrackedHand = g.hand_number;
@@ -890,6 +1013,8 @@ function startOnlineGame() {
             p.hole_cards = isIrlP2p ? [] : [r.deck.pop(), r.deck.pop()];
         } else {
             p.status = 'busted';
+            p.current_bet = 0;
+            p.total_hand_bet = 0;
             p.hole_cards = [];
         }
     });
@@ -905,30 +1030,50 @@ function startOnlineGame() {
         g.dealer_index = (g.dealer_index + 1) % n;
     }
 
-    g.sb_index = getNextActivePlayer(g.dealer_index);
-    g.bb_index = getNextActivePlayer(g.sb_index);
+    if (eligible === 2) {
+        g.sb_index = g.dealer_index;
+        g.bb_index = getNextActivePlayer(g.dealer_index);
+    } else {
+        g.sb_index = getNextActivePlayer(g.dealer_index);
+        g.bb_index = getNextActivePlayer(g.sb_index);
+    }
 
     const sbP = r.players[g.sb_index];
     const actualSB = Math.min(sbP.chips, sbAmt);
     sbP.chips -= actualSB;
     sbP.current_bet = actualSB;
     sbP.total_hand_bet = actualSB;
+    if (sbP.chips === 0) sbP.status = 'all_in';
 
     const bbP = r.players[g.bb_index];
     const actualBB = Math.min(bbP.chips, bbAmt);
     bbP.chips -= actualBB;
     bbP.current_bet = actualBB;
     bbP.total_hand_bet = actualBB;
+    if (bbP.chips === 0) bbP.status = 'all_in';
 
     g.pot = 0;
     g.current_round_pot = actualSB + actualBB;
     g.current_highest_bet = Math.max(actualSB, actualBB);
     g.min_raise = g.current_highest_bet + bbAmt;
     g.round_stage = 'preflop';
-    g.current_turn_index = getNextActivePlayer(g.bb_index);
     g.last_raiser_index = g.bb_index;
     g.acted_players = [];
     g.winners = [];
+
+    const activePlayers = r.players.filter(p => p.status === 'active');
+    if (activePlayers.length <= 1 && (activePlayers.length === 0 || activePlayers[0].current_bet >= g.current_highest_bet)) {
+        // Everyone already all-in from blinds: run out board to showdown
+        g.logs.push(isIrlP2p
+            ? `Putaran #${g.hand_number}: Semua pemain All-In pada blind!`
+            : `Bot Bandar: Semua pemain All-In pada blind! Langsung Showdown.`);
+        advanceOnlineStage();
+        return;
+    }
+
+    g.current_turn_index = (eligible === 2)
+        ? (sbP.status === 'active' ? g.sb_index : getNextActivePlayer(g.sb_index))
+        : getNextActivePlayer(g.bb_index);
 
     g.logs.push(isIrlP2p
         ? `Putaran #${g.hand_number} Pre-Flop dimulai (Kartu Fisik IRL).`
@@ -952,6 +1097,26 @@ function advanceOnlineStage() {
     g.acted_players = [];
 
     const isIrlP2p = r.mode === 'irl_p2p';
+    const activeCanBet = r.players.filter(p => p.status === 'active').length;
+
+    // If 0 or 1 active players remain (others folded/all-in), auto-deal to River & Showdown!
+    if (activeCanBet <= 1 && g.round_stage !== 'river') {
+        if (!isIrlP2p) {
+            while (r.community_cards.length < 5 && r.deck.length >= 2) {
+                r.deck.pop(); // Burn card
+                r.community_cards.push(r.deck.pop());
+            }
+            g.logs.push('Semua pemain All-In! Kartu meja dibuka langsung ke Showdown.');
+            resolveOnlineShowdown();
+        } else {
+            g.round_stage = 'showdown';
+            g.current_turn_index = -1;
+            g.logs.push('Semua pemain All-In! Buka sisa kartu fisik di meja & pilih pemenang.');
+            broadcastOnlineState();
+            render();
+        }
+        return;
+    }
 
     if (g.round_stage === 'preflop') {
         if (!isIrlP2p) {
@@ -983,12 +1148,23 @@ function advanceOnlineStage() {
             render();
             return;
         }
-        // SHOWDOWN: Bot Bandar Evaluates Hands Automatically!
         resolveOnlineShowdown();
         return;
     }
 
-    g.current_turn_index = getNextActivePlayer(g.dealer_index);
+    const nextIdx = getNextActivePlayer(g.dealer_index);
+    if (nextIdx === -1) {
+        if (isIrlP2p) {
+            g.round_stage = 'showdown';
+            g.current_turn_index = -1;
+            broadcastOnlineState();
+            render();
+        } else {
+            resolveOnlineShowdown();
+        }
+        return;
+    }
+    g.current_turn_index = nextIdx;
     broadcastOnlineState();
 }
 
@@ -1015,13 +1191,16 @@ function resolveOnlineShowdown() {
     const winners = eligible.filter(p => p.evaluatedHand.score === bestScore);
 
     const split = Math.floor(totalPot / winners.length);
+    let rem = totalPot % winners.length;
     g.winners = [];
     winners.forEach(w => {
-        w.chips += split;
+        let winAmt = split;
+        if (rem > 0) { winAmt += 1; rem--; }
+        w.chips += winAmt;
         g.winners.push({
             player_id: w.id,
             player_name: w.name,
-            win_amount: split,
+            win_amount: winAmt,
             hand_desc: w.evaluatedHand.rankName,
             matched_ids: w.evaluatedHand.matchedIds || []
         });
@@ -1033,6 +1212,7 @@ function resolveOnlineShowdown() {
 
     const winnerSummary = g.winners.map(w => `${w.player_name} [${w.hand_desc}] (+${fmt(w.win_amount)} chip)`).join(', ');
     g.logs.push(`Bot Bandar: PEMENANG adalah ${winnerSummary}!`);
+    finalizeHandOutcome(totalPot);
     sound.playWinFanfare();
 
     broadcastOnlineState();
@@ -1043,7 +1223,7 @@ function executeOnlineAction(playerId, actionType, raiseAmt) {
     const r = appState.room;
     const g = r.game;
     const turnPlayer = r.players[g.current_turn_index];
-    if (!turnPlayer || turnPlayer.id !== playerId) return;
+    if (!turnPlayer || turnPlayer.id !== playerId || turnPlayer.status !== 'active') return;
 
     const highest = g.current_highest_bet;
     const diff = highest - turnPlayer.current_bet;
@@ -1066,6 +1246,7 @@ function executeOnlineAction(playerId, actionType, raiseAmt) {
             g.current_turn_index = -1;
             g.winners = [{ player_id: winner.id, player_name: winner.name, win_amount: totalWin, hand_desc: 'Semua Lawan Fold' }];
             g.logs.push(`${winner.name} menang pot ${fmt(totalWin)} chip!`);
+            finalizeHandOutcome(totalWin);
             sound.playWinFanfare();
             broadcastOnlineState();
             render();
@@ -1081,8 +1262,12 @@ function executeOnlineAction(playerId, actionType, raiseAmt) {
         turnPlayer.current_bet += pay;
         turnPlayer.total_hand_bet += pay;
         g.current_round_pot += pay;
-        if (turnPlayer.chips === 0) turnPlayer.status = 'all_in';
-        g.logs.push(`${turnPlayer.name} CALL (${fmt(pay)} chip).`);
+        if (turnPlayer.chips === 0) {
+            turnPlayer.status = 'all_in';
+            g.logs.push(`${turnPlayer.name} CALL ALL-IN (${fmt(pay)} chip)!`);
+        } else {
+            g.logs.push(`${turnPlayer.name} CALL (${fmt(pay)} chip).`);
+        }
         sound.playClink();
     } else if (actionType === 'raise') {
         let add = raiseAmt - turnPlayer.current_bet;
@@ -1094,7 +1279,12 @@ function executeOnlineAction(playerId, actionType, raiseAmt) {
         g.current_highest_bet = turnPlayer.current_bet;
         g.min_raise = turnPlayer.current_bet + g.big_blind;
         g.acted_players = [turnPlayer.id];
-        g.logs.push(`${turnPlayer.name} RAISE ke ${fmt(turnPlayer.current_bet)} chip.`);
+        if (turnPlayer.chips === 0) {
+            turnPlayer.status = 'all_in';
+            g.logs.push(`${turnPlayer.name} RAISE ALL-IN ke ${fmt(turnPlayer.current_bet)} chip!`);
+        } else {
+            g.logs.push(`${turnPlayer.name} RAISE ke ${fmt(turnPlayer.current_bet)} chip.`);
+        }
         sound.playClink();
         closeRaiseModal();
     }
@@ -1106,10 +1296,15 @@ function executeOnlineAction(playerId, actionType, raiseAmt) {
     const activeNonAllin = r.players.filter(p => p.status === 'active');
     const allMatched = activeNonAllin.every(p => g.acted_players.includes(p.id) && p.current_bet === g.current_highest_bet);
 
-    if (allMatched || activeNonAllin.length <= 1) {
+    if (activeNonAllin.length === 0 || allMatched) {
         advanceOnlineStage();
     } else {
-        g.current_turn_index = getNextActivePlayer(g.current_turn_index);
+        const nextIdx = getNextActivePlayer(g.current_turn_index);
+        if (nextIdx === -1) {
+            advanceOnlineStage();
+        } else {
+            g.current_turn_index = nextIdx;
+        }
     }
 
     broadcastOnlineState();
@@ -1201,6 +1396,9 @@ function connectToRoomAsClient(roomCode, playerName, knownPlayerId = '', isAutoR
                 appState.mode = data.room.mode || appState.mode;
                 appState.lastTrackedHand = data.room.game?.hand_number || 0;
                 appState.showMyCards = false;
+                appState.lastChatCount = (data.room.chats || []).length;
+                appState.unreadChats = 0;
+                appState.podiumShown = false;
 
                 const url = new URL(window.location.href);
                 url.searchParams.set('room', data.room.code);
@@ -1282,14 +1480,19 @@ function render() {
     const viewLobby = document.getElementById('viewLobby');
     const viewWaiting = document.getElementById('viewWaiting');
     const viewGame = document.getElementById('viewGame');
+    const chatNavBtn = document.getElementById('btnChatNav');
 
     if (!appState.room) {
         viewLobby.classList.remove('hidden');
         viewWaiting.classList.add('hidden');
         viewGame.classList.add('hidden');
+        if (chatNavBtn) chatNavBtn.classList.add('hidden');
         renderOfflinePlayerTags();
         return;
     }
+
+    const isMultiDevice = appState.room.mode === 'online' || appState.room.mode === 'irl_p2p';
+    if (chatNavBtn) chatNavBtn.classList.toggle('hidden', !isMultiDevice);
 
     viewLobby.classList.add('hidden');
 
@@ -1302,6 +1505,14 @@ function render() {
         viewGame.classList.remove('hidden');
         renderGameTable();
     }
+
+    syncChatUI();
+
+    if (appState.room.tournamentEnded && appState.room.podiumWinners?.length > 0 && !appState.podiumShown) {
+        appState.podiumShown = true;
+        openPodiumModal();
+    }
+
     saveSession();
 }
 
@@ -1561,10 +1772,28 @@ function renderActionDock() {
     const g = r.game;
     const isOffline = r.mode === 'offline';
 
+    const historyCount = (r.handHistory || []).length;
+    const historyFooterHtml = `
+        <div class="history-trigger-row">
+            <button type="button" onclick="openHistoryModal()" class="btn-history-mini">
+                <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
+                <span>Riwayat Putaran (${historyCount})</span>
+            </button>
+            ${r.tournamentEnded && r.podiumWinners?.length ? `
+                <button type="button" onclick="openPodiumModal()" class="btn-history-mini is-winner-btn">
+                    <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+                    <span>Podium Juara 1-3</span>
+                </button>
+            ` : ''}
+        </div>
+    `;
+
+    let contentHtml = '';
+
     // Hand Ended State
     if (g.round_stage === 'hand_ended') {
         const winText = g.winners?.map(w => `${w.player_name} ${w.hand_desc ? `<span class="winner-rank-highlight">(${w.hand_desc})</span>` : ''} (+${fmt(w.win_amount)} Chip)`).join(', ') || 'Pemenang ditentukan';
-        dock.innerHTML = `
+        contentHtml = `
             <div class="hand-ended-box">
                 <div style="display: flex; align-items: center; gap: 10px; color: var(--gold);">
                     <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
@@ -1581,12 +1810,9 @@ function renderActionDock() {
                 ` : `<div style="font-size: 13px; color: var(--text-muted);">Menunggu Host memulai putaran baru...</div>`}
             </div>
         `;
-        return;
-    }
-
-    // Showdown Pending (Offline & IRL P2P - Manual Winner Selection)
-    if (g.round_stage === 'showdown' && (isOffline || r.mode === 'irl_p2p')) {
-        dock.innerHTML = `
+    } else if (g.round_stage === 'showdown' && (isOffline || r.mode === 'irl_p2p')) {
+        // Showdown Pending (Offline & IRL P2P - Manual Winner Selection)
+        contentHtml = `
             <div class="hand-ended-box">
                 <div style="font-size: 13px; color: var(--text-main);">
                     <strong style="color: var(--gold);">Tahap Showdown:</strong> Buka kartu fisik di meja! Tentukan siapa yang memiliki kombinasi kartu terbaik.
@@ -1599,74 +1825,69 @@ function renderActionDock() {
                 ` : `<div style="font-size: 13px; color: var(--text-muted);">Menunggu Host memilih pemenang...</div>`}
             </div>
         `;
-        return;
-    }
+    } else {
+        // Turn Control
+        const turnPlayer = r.players[g.current_turn_index];
+        const isMyTurn = turnPlayer && (isOffline || (turnPlayer.id === appState.myPlayerId));
 
-    // Turn Control
-    const turnPlayer = r.players[g.current_turn_index];
-    if (!turnPlayer) {
-        dock.innerHTML = `<div class="waiting-turn-box">Menunggu putaran dimulai...</div>`;
-        return;
-    }
-
-    // In Offline mode: Anyone can click on behalf of the turn player!
-    // In Online mode: Only the turn player can click!
-    const isMyTurn = isOffline || (turnPlayer.id === appState.myPlayerId);
-
-    if (!isMyTurn) {
-        dock.innerHTML = `
-            <div class="waiting-turn-box">
-                <span class="dot-pulse"></span>
-                <span>Menunggu giliran <strong class="turn-wait-name">${turnPlayer.name}</strong> bertindak di HP-nya...</span>
-            </div>
-        `;
-        return;
-    }
-
-    const highest = g.current_highest_bet || 0;
-    const diff = highest - turnPlayer.current_bet;
-    const canCheck = diff === 0;
-    const callAmt = Math.min(turnPlayer.chips, diff);
-    const canRaise = turnPlayer.chips > diff;
-
-    dock.innerHTML = `
-        <div class="turn-banner-box">
-            <div class="turn-header-info">
-                <span class="turn-indicator-text">
+        if (!turnPlayer) {
+            contentHtml = `<div class="waiting-turn-box">Menunggu putaran dimulai...</div>`;
+        } else if (!isMyTurn) {
+            contentHtml = `
+                <div class="waiting-turn-box">
                     <span class="dot-pulse"></span>
-                    GILIRAN: ${turnPlayer.name.toUpperCase()}
-                </span>
-                <span class="mono" style="color: var(--text-muted);">Stack: ${fmt(turnPlayer.chips)} Chip</span>
-            </div>
+                    <span>Menunggu giliran <strong class="turn-wait-name">${turnPlayer.name}</strong> bertindak di HP-nya...</span>
+                </div>
+            `;
+        } else {
+            const highest = g.current_highest_bet || 0;
+            const diff = highest - turnPlayer.current_bet;
+            const canCheck = diff === 0;
+            const callAmt = Math.min(turnPlayer.chips, diff);
+            const canRaise = turnPlayer.chips > diff;
 
-            <div class="actions-btn-grid">
-                <!-- FOLD -->
-                <button onclick="triggerPlayerAction('fold')" class="btn-poker-action btn-act-fold">
-                    <span>FOLD</span>
-                </button>
+            contentHtml = `
+                <div class="turn-banner-box">
+                    <div class="turn-header-info">
+                        <span class="turn-indicator-text">
+                            <span class="dot-pulse"></span>
+                            GILIRAN: ${turnPlayer.name.toUpperCase()}
+                        </span>
+                        <span class="mono" style="color: var(--text-muted);">Stack: ${fmt(turnPlayer.chips)} Chip</span>
+                    </div>
 
-                <!-- CHECK OR CALL -->
-                ${canCheck ? `
-                    <button onclick="triggerPlayerAction('check')" class="btn-poker-action btn-act-check">
-                        <span>CHECK</span>
-                    </button>
-                ` : `
-                    <button onclick="triggerPlayerAction('call')" class="btn-poker-action btn-act-call">
-                        <span>CALL</span>
-                        <span class="btn-action-subtext mono">${fmt(callAmt)}</span>
-                    </button>
-                `}
+                    <div class="actions-btn-grid">
+                        <!-- FOLD -->
+                        <button onclick="triggerPlayerAction('fold')" class="btn-poker-action btn-act-fold">
+                            <span>FOLD</span>
+                        </button>
 
-                <!-- RAISE -->
-                <button onclick="openRaiseModal()" 
-                        ${!canRaise ? 'disabled style="opacity: 0.4; cursor: not-allowed;"' : ''} 
-                        class="btn-poker-action btn-act-raise">
-                    <span>RAISE</span>
-                    <span class="btn-action-subtext mono">${canRaise ? 'Ubah Taruhan' : 'All-In Only'}</span>
-                </button>
-            </div>
-        </div>
-    `;
+                        <!-- CHECK OR CALL -->
+                        ${canCheck ? `
+                            <button onclick="triggerPlayerAction('check')" class="btn-poker-action btn-act-check">
+                                <span>CHECK</span>
+                            </button>
+                        ` : `
+                            <button onclick="triggerPlayerAction('call')" class="btn-poker-action btn-act-call">
+                                <span>CALL</span>
+                                <span class="btn-action-subtext mono">${fmt(callAmt)}</span>
+                            </button>
+                        `}
+
+                        <!-- RAISE -->
+                        <button onclick="openRaiseModal()" 
+                                ${!canRaise ? 'disabled style="opacity: 0.4; cursor: not-allowed;"' : ''} 
+                                class="btn-poker-action btn-act-raise">
+                            <span>RAISE</span>
+                            <span class="btn-action-subtext mono">${canRaise ? 'Ubah Taruhan' : 'All-In Only'}</span>
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+    }
+
+    dock.innerHTML = contentHtml + historyFooterHtml;
 }
 
 // Raise Modal
@@ -1808,12 +2029,23 @@ function closeRebuyModal() {
 }
 
 function executeRebuy(playerId, amt) {
-    const p = appState.room?.players.find(x => x.id === playerId);
+    const r = appState.room;
+    const p = r?.players.find(x => x.id === playerId);
     if (p) {
         p.chips += amt;
         if (p.status === 'busted') p.status = 'active';
-        appState.room.game.logs.push(`Rebuy: ${p.name} mendapatkan ${fmt(amt)} chip baru!`);
+        if (r.eliminationOrder) {
+            r.eliminationOrder = r.eliminationOrder.filter(e => e.player_id !== p.id);
+        }
+        const survivors = r.players.filter(pl => pl.chips > 0);
+        if (survivors.length >= 2) {
+            r.tournamentEnded = false;
+            r.podiumWinners = [];
+            appState.podiumShown = false;
+        }
+        r.game.logs.push(`Rebuy: ${p.name} mendapatkan ${fmt(amt)} chip baru!`);
         sound.playClink();
+        if (r.mode !== 'offline' && appState.isHost) broadcastOnlineState();
         openRebuyModal();
         render();
     }
@@ -1902,12 +2134,13 @@ function kickPlayer(playerId) {
             g.current_round_pot = 0;
             g.round_stage = 'hand_ended';
             g.current_turn_index = -1;
-            g.winners = [{ player_id: winner.id, player_name: winner.name, win_amount: totalWin }];
+            g.winners = [{ player_id: winner.id, player_name: winner.name, win_amount: totalWin, hand_desc: 'Lawan Keluar' }];
             g.logs.push(`${target.name} dikeluarkan oleh Host. ${winner.name} memenangkan pot ${fmt(totalWin)} chip.`);
+            finalizeHandOutcome(totalWin);
         } else if (wasTurn) {
             const activeNonAllin = r.players.filter(p => p.status === 'active');
             const allMatched = activeNonAllin.every(p => g.acted_players.includes(p.id) && p.current_bet === g.current_highest_bet);
-            if (allMatched || activeNonAllin.length <= 1) {
+            if (activeNonAllin.length === 0 || allMatched) {
                 advanceOnlineStage();
             } else {
                 const startSearch = (targetIdx - 1 + r.players.length) % r.players.length;
@@ -1937,7 +2170,14 @@ function leaveRoom() {
         }
         appState.connections = [];
         appState.isJoining = false;
+        appState.unreadChats = 0;
+        appState.lastChatCount = 0;
+        appState.isChatOpen = false;
+        appState.podiumShown = false;
         appState.room = null;
+        closeChatModal();
+        closeHistoryModal();
+        closePodiumModal();
         const url = new URL(window.location.href);
         url.searchParams.delete('room');
         url.searchParams.delete('mode');
@@ -2060,4 +2300,197 @@ function openCardRankModal() {
 function closeCardRankModal() {
     const modal = document.getElementById('cardRankModal');
     if (modal) modal.classList.add('hidden');
+}
+
+// =========================================================
+// HAND HISTORY, EPHEMERAL ROOM CHAT & TOURNAMENT PODIUM
+// =========================================================
+
+function openHistoryModal() {
+    renderHistoryModal();
+    const modal = document.getElementById('historyModal');
+    if (modal) modal.classList.remove('hidden');
+}
+
+function closeHistoryModal() {
+    const modal = document.getElementById('historyModal');
+    if (modal) modal.classList.add('hidden');
+}
+
+function renderHistoryModal() {
+    const listEl = document.getElementById('historyList');
+    if (!listEl || !appState.room) return;
+    const history = appState.room.handHistory || [];
+    if (history.length === 0) {
+        listEl.innerHTML = `<div style="text-align:center; padding: 24px 12px; color: var(--text-muted); font-size: 13px;">Belum ada putaran yang selesai di meja ini.</div>`;
+        return;
+    }
+
+    listEl.innerHTML = history.map(item => `
+        <div class="history-item-card">
+            <div class="history-item-top">
+                <span class="history-round-tag">Putaran #${item.handNumber}</span>
+                <span class="mono" style="font-size:12px; font-weight:600; color:var(--poker-green);">Pot ${fmt(item.potWon)} Chip</span>
+            </div>
+            <div class="history-winners-row">
+                ${item.winners.map(w => `
+                    <div class="history-winner-line">
+                        <strong>${w.name}</strong>
+                        <span class="winner-rank-highlight">(${w.desc})</span>
+                        <span class="mono">+${fmt(w.amount)}</span>
+                    </div>
+                `).join('')}
+            </div>
+            ${item.isOnline && item.communityCards && item.communityCards.length > 0 ? `
+                <div class="history-board-mini">
+                    ${item.communityCards.map(c => `<span class="mini-board-pill ${c.color === 'red' ? 'rc-red' : 'rc-black'}">${c.label}${c.symbol}</span>`).join('')}
+                </div>
+            ` : ''}
+        </div>
+    `).join('');
+}
+
+function syncChatUI() {
+    const r = appState.room;
+    if (!r) return;
+    const chats = r.chats || [];
+    const delta = chats.length - appState.lastChatCount;
+
+    if (delta > 0 && !appState.isChatOpen) {
+        appState.unreadChats += delta;
+    }
+    appState.lastChatCount = chats.length;
+
+    const badge = document.getElementById('chatUnreadBadge');
+    if (badge) {
+        if (appState.unreadChats > 0) {
+            badge.innerText = appState.unreadChats > 9 ? '9+' : appState.unreadChats;
+            badge.classList.remove('hidden');
+        } else {
+            badge.classList.add('hidden');
+        }
+    }
+
+    const titleEl = document.getElementById('chatRoomTitle');
+    if (titleEl) titleEl.innerText = `Chat Room · ${r.code}`;
+
+    if (appState.isChatOpen) {
+        renderChatMessages();
+    }
+}
+
+function openChatModal() {
+    appState.isChatOpen = true;
+    appState.unreadChats = 0;
+    syncChatUI();
+    renderChatMessages();
+    const modal = document.getElementById('chatModal');
+    if (modal) modal.classList.remove('hidden');
+    const inp = document.getElementById('chatMessageInput');
+    if (inp) setTimeout(() => inp.focus(), 80);
+}
+
+function closeChatModal() {
+    appState.isChatOpen = false;
+    const modal = document.getElementById('chatModal');
+    if (modal) modal.classList.add('hidden');
+}
+
+function escapeHtmlSafe(str) {
+    return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
+
+function renderChatMessages() {
+    const box = document.getElementById('chatMessagesList');
+    if (!box || !appState.room) return;
+    const chats = appState.room.chats || [];
+    if (chats.length === 0) {
+        box.innerHTML = `<div style="text-align:center; padding: 32px 12px; color: var(--text-muted); font-size: 13px;">Belum ada pesan. Mulai obrolan santai di room ini!</div>`;
+        return;
+    }
+
+    box.innerHTML = chats.map(c => {
+        const isMine = c.senderId === appState.myPlayerId;
+        return `
+            <div class="chat-bubble-wrap ${isMine ? 'is-mine' : ''}">
+                ${!isMine ? `<div class="chat-sender-meta">${escapeHtmlSafe(c.senderName)} &bull; ${c.time}</div>` : `<div class="chat-sender-meta">${c.time}</div>`}
+                <div class="chat-bubble">${escapeHtmlSafe(c.text)}</div>
+            </div>
+        `;
+    }).join('');
+    box.scrollTop = box.scrollHeight;
+}
+
+function handleSendChat(e) {
+    e.preventDefault();
+    const r = appState.room;
+    if (!r) return;
+    const inp = document.getElementById('chatMessageInput');
+    if (!inp) return;
+    const text = inp.value.trim();
+    if (!text) return;
+
+    const me = r.players.find(p => p.id === appState.myPlayerId);
+    const myName = me ? me.name : 'Pemain';
+
+    if (appState.isHost) {
+        if (!r.chats) r.chats = [];
+        r.chats.push({
+            id: Date.now() + '_' + Math.random().toString(36).substr(2, 5),
+            senderId: appState.myPlayerId,
+            senderName: myName,
+            text: text.slice(0, 200),
+            time: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+        });
+        if (r.chats.length > 60) r.chats.shift();
+        broadcastOnlineState();
+        render();
+    } else if (appState.hostConn && appState.hostConn.open) {
+        appState.hostConn.send({
+            type: 'CHAT',
+            playerId: appState.myPlayerId,
+            playerName: myName,
+            text: text.slice(0, 200)
+        });
+    } else {
+        showToast('Koneksi ke Host terputus.', 'warning');
+        return;
+    }
+
+    inp.value = '';
+    inp.focus();
+}
+
+function openPodiumModal() {
+    renderPodiumModal();
+    const modal = document.getElementById('podiumModal');
+    if (modal) modal.classList.remove('hidden');
+}
+
+function closePodiumModal() {
+    const modal = document.getElementById('podiumModal');
+    if (modal) modal.classList.add('hidden');
+}
+
+function renderPodiumModal() {
+    const listEl = document.getElementById('podiumList');
+    if (!listEl || !appState.room) return;
+    const podium = appState.room.podiumWinners || [];
+    if (podium.length === 0) return;
+
+    listEl.innerHTML = podium.map(entry => `
+        <div class="podium-row rank-${entry.rank}">
+            <div class="podium-rank-badge">#${entry.rank}</div>
+            <span class="seat-avatar" style="width:36px;height:36px;">${entry.avatar}</span>
+            <div style="flex:1; min-width:0;">
+                <div style="font-weight:700; font-size:14px; color:var(--text-main);">${escapeHtmlSafe(entry.name)}</div>
+                <div style="font-size:11px; color:var(--text-muted);">${entry.note}</div>
+            </div>
+            ${entry.rank === 1 ? `<div class="mono" style="font-size:13px; font-weight:700; color:var(--poker-green);">${fmt(entry.chips)} Chip</div>` : ''}
+        </div>
+    `).join('');
 }
