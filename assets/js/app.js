@@ -157,12 +157,51 @@ const appState = {
 };
 
 function getClientUid() {
-    let uid = sessionStorage.getItem('pokerchips_client_uid');
+    let uid = localStorage.getItem('pokerchips_client_uid');
     if (!uid) {
         uid = 'uid_' + Math.random().toString(36).substr(2, 9);
-        sessionStorage.setItem('pokerchips_client_uid', uid);
+        localStorage.setItem('pokerchips_client_uid', uid);
     }
     return uid;
+}
+
+function saveSession() {
+    if (!appState.room || appState.room.mode === 'offline') return;
+    try {
+        const me = appState.room.players.find(p => p.id === appState.myPlayerId);
+        const sessionData = {
+            roomCode: appState.room.code,
+            mode: appState.room.mode,
+            isHost: appState.isHost,
+            playerId: appState.myPlayerId,
+            playerName: me ? me.name : '',
+            roomSnapshot: appState.isHost ? appState.room : null,
+            updatedAt: Date.now()
+        };
+        localStorage.setItem('pokerchips_session', JSON.stringify(sessionData));
+    } catch (e) {}
+}
+
+function loadSession() {
+    try {
+        const raw = localStorage.getItem('pokerchips_session');
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        // Expire stale session after 12 hours
+        if (!parsed || !parsed.roomCode || (Date.now() - (parsed.updatedAt || 0) > 12 * 3600 * 1000)) {
+            localStorage.removeItem('pokerchips_session');
+            return null;
+        }
+        return parsed;
+    } catch (e) {
+        return null;
+    }
+}
+
+function clearSession() {
+    try {
+        localStorage.removeItem('pokerchips_session');
+    } catch (e) {}
 }
 
 // Number formatter
@@ -679,7 +718,7 @@ function handleCreateOnlineRoom(e) {
     showToast(`Room Online ${roomCode} berhasil dibuat! Bagikan link/QR ke teman.`, 'success');
 }
 
-function initPeerHost(roomCode) {
+function initPeerHost(roomCode, retryCount = 0) {
     if (typeof Peer === 'undefined') {
         showToast('Library WebRTC belum termuat. Cek koneksi internet!', 'error');
         return;
@@ -700,6 +739,13 @@ function initPeerHost(roomCode) {
 
     appState.peer.on('open', id => {
         console.log('Peer Host Ready with ID:', id);
+    });
+
+    appState.peer.on('error', err => {
+        console.warn('Peer Host Error:', err.type);
+        if (err.type === 'unavailable-id' && retryCount < 6 && appState.room && appState.isHost) {
+            setTimeout(() => initPeerHost(roomCode, retryCount + 1), 1500);
+        }
     });
 
     appState.peer.on('connection', conn => {
@@ -723,12 +769,14 @@ function handleHostIncomingMessage(conn, data) {
     if (data.type === 'JOIN') {
         const cleanName = (data.playerName || '').trim() || `Pemain ${appState.room.players.length + 1}`;
         const clientUid = data.clientUid || conn.peer;
+        const knownPlayerId = data.knownPlayerId || '';
 
-        // Check if this client/peer/name already exists in the room (prevent double join!)
+        // Check if this client/id/peer/name already exists in the room (prevent double join!)
         const existing = appState.room.players.find(p =>
+            (knownPlayerId && p.id === knownPlayerId) ||
             (p.client_uid && p.client_uid === clientUid) ||
             (p.peer_id && p.peer_id === conn.peer) ||
-            (!p.is_host && p.name.toLowerCase() === cleanName.toLowerCase())
+            (!p.is_host && p.name.trim().toLowerCase() === cleanName.toLowerCase())
         );
 
         if (existing) {
@@ -1068,15 +1116,21 @@ function handleJoinOnlineRoom(e) {
     e.preventDefault();
     sound.init();
 
-    if (appState.isJoining || appState.room) {
-        return;
-    }
-
     const roomCode = document.getElementById('onlineJoinCode').value.trim().toUpperCase();
     const playerName = document.getElementById('onlineJoinName').value.trim() || 'Pemain';
 
     if (!roomCode) {
         showToast('Masukkan kode room!', 'warning');
+        return;
+    }
+
+    const saved = loadSession();
+    const knownId = (saved && !saved.isHost && saved.roomCode === roomCode) ? saved.playerId : '';
+    connectToRoomAsClient(roomCode, playerName, knownId, false, e.target.querySelector('button[type="submit"]'));
+}
+
+function connectToRoomAsClient(roomCode, playerName, knownPlayerId = '', isAutoReconnect = false, submitBtn = null) {
+    if (appState.isJoining || appState.room) {
         return;
     }
 
@@ -1086,7 +1140,6 @@ function handleJoinOnlineRoom(e) {
     }
 
     appState.isJoining = true;
-    const submitBtn = e.target.querySelector('button[type="submit"]');
     if (submitBtn) submitBtn.disabled = true;
 
     const resetJoinLock = () => {
@@ -1109,7 +1162,11 @@ function handleJoinOnlineRoom(e) {
     const safetyTimeout = setTimeout(() => {
         if (appState.isJoining && !appState.room) {
             resetJoinLock();
-            showToast('Koneksi timeout. Pastikan kode room benar & Host online!', 'error');
+            if (isAutoReconnect) {
+                showToast(`Sesi Room ${roomCode} tidak terjangkau. Klik Gabung untuk coba lagi.`, 'warning');
+            } else {
+                showToast('Koneksi timeout. Pastikan kode room benar & Host online!', 'error');
+            }
         }
     }, 10000);
 
@@ -1125,7 +1182,8 @@ function handleJoinOnlineRoom(e) {
             conn.send({
                 type: 'JOIN',
                 playerName: playerName,
-                clientUid: getClientUid()
+                clientUid: getClientUid(),
+                knownPlayerId: knownPlayerId
             });
         });
 
@@ -1136,12 +1194,32 @@ function handleJoinOnlineRoom(e) {
                 appState.myPlayerId = data.playerId;
                 appState.isHost = false;
                 appState.room = data.room;
+                appState.mode = data.room.mode || appState.mode;
+
+                const url = new URL(window.location.href);
+                url.searchParams.set('room', data.room.code);
+                url.searchParams.set('mode', data.room.mode);
+                window.history.replaceState({}, '', url.toString());
+
                 render();
-                showToast(`Berhasil bergabung ke Meja ${roomCode}!`, 'success');
+                showToast(isAutoReconnect ? `Sesi Meja ${roomCode} dipulihkan!` : `Berhasil bergabung ke Meja ${roomCode}!`, 'success');
             } else if (data.type === 'ERROR') {
                 clearTimeout(safetyTimeout);
                 resetJoinLock();
                 showToast(data.message || 'Gagal masuk ke room!', 'error');
+            } else if (data.type === 'KICKED') {
+                clearTimeout(safetyTimeout);
+                resetJoinLock();
+                clearSession();
+                if (appState.hostConn) { try { appState.hostConn.close(); } catch (e) {} appState.hostConn = null; }
+                if (appState.peer) { try { appState.peer.destroy(); } catch (e) {} appState.peer = null; }
+                appState.room = null;
+                const url = new URL(window.location.href);
+                url.searchParams.delete('room');
+                url.searchParams.delete('mode');
+                window.history.replaceState({}, '', url.toString());
+                render();
+                showToast(data.message || 'Anda dikeluarkan dari meja oleh Host.', 'error');
             } else if (data.type === 'STATE_UPDATE') {
                 appState.room = data.room;
                 render();
@@ -1160,7 +1238,9 @@ function handleJoinOnlineRoom(e) {
         clearTimeout(safetyTimeout);
         resetJoinLock();
         console.error('Peer error:', err);
-        showToast('Gagal menghubungkan PeerJS. Coba lagi!', 'error');
+        if (!isAutoReconnect) {
+            showToast('Gagal menghubungkan PeerJS. Coba lagi!', 'error');
+        }
     });
 }
 
@@ -1211,6 +1291,7 @@ function render() {
         viewGame.classList.remove('hidden');
         renderGameTable();
     }
+    saveSession();
 }
 
 function renderWaitingRoom() {
@@ -1234,7 +1315,15 @@ function renderWaitingRoom() {
                     <div class="player-meta-sub mono">Seat #${idx + 1} &bull; ${fmt(p.chips)} Chip</div>
                 </div>
             </div>
-            <div class="active-dot-green"></div>
+            <div style="display: flex; align-items: center; gap: 8px;">
+                ${appState.isHost && !p.is_host ? `
+                    <button onclick="kickPlayer('${p.id}')" class="btn-kick-player" title="Keluarkan ${p.name}">
+                        <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="17" x2="22" y1="8" y2="13"/><line x1="22" x2="17" y1="8" y2="13"/></svg>
+                        <span>Kick</span>
+                    </button>
+                ` : ''}
+                <div class="active-dot-green"></div>
+            </div>
         </div>
     `).join('');
 
@@ -1407,9 +1496,16 @@ function renderGameTable() {
                 <div class="seat-inner">
                     <span class="seat-avatar">${p.avatar}</span>
                     <div style="min-width: 0; flex: 1;">
-                        <div style="display: flex; align-items: center; gap: 6px;">
-                            <span class="seat-name ${isMe ? 'is-me' : ''}">${p.name}</span>
-                            ${statusBadge}
+                        <div style="display: flex; align-items: center; gap: 6px; justify-content: space-between;">
+                            <div style="display: flex; align-items: center; gap: 6px; min-width: 0;">
+                                <span class="seat-name ${isMe ? 'is-me' : ''}">${p.name}</span>
+                                ${statusBadge}
+                            </div>
+                            ${appState.isHost && (r.mode === 'online' || r.mode === 'irl_p2p') && !p.is_host ? `
+                                <button onclick="kickPlayer('${p.id}')" class="btn-kick-seat" title="Keluarkan ${p.name}">
+                                    <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                                </button>
+                            ` : ''}
                         </div>
                         <div class="seat-chips mono">${fmt(p.chips)} Chip</div>
                         ${holeCardsHtml}
@@ -1728,8 +1824,85 @@ function closeQRModal() {
     document.getElementById('qrModal').classList.add('hidden');
 }
 
+function kickPlayer(playerId) {
+    if (!appState.isHost || !appState.room) return;
+    const r = appState.room;
+    const g = r.game;
+    const targetIdx = r.players.findIndex(p => p.id === playerId);
+    if (targetIdx === -1) return;
+
+    const target = r.players[targetIdx];
+    if (target.is_host) return;
+    if (!confirm(`Keluarkan ${target.name} dari room?`)) return;
+
+    // Notify and close kicked client connection(s)
+    appState.connections.forEach(conn => {
+        if (conn && (conn.playerId === target.id || conn.peer === target.peer_id)) {
+            try {
+                if (conn.open) {
+                    conn.send({ type: 'KICKED', message: 'Anda telah dikeluarkan dari meja oleh Host.' });
+                }
+                setTimeout(() => { try { conn.close(); } catch (e) {} }, 100);
+            } catch (e) {}
+        }
+    });
+    appState.connections = appState.connections.filter(c => c.playerId !== target.id && c.peer !== target.peer_id);
+
+    const wasTurn = (g.current_turn_index === targetIdx);
+    g.pot = (g.pot || 0) + (target.current_bet || 0);
+    r.players.splice(targetIdx, 1);
+    r.players.forEach((p, idx) => { p.seat = idx; });
+
+    if (g.round_stage !== 'waiting' && g.round_stage !== 'hand_ended') {
+        const adjustIdx = (idxVal) => {
+            if (idxVal < 0) return -1;
+            if (idxVal > targetIdx) return idxVal - 1;
+            if (idxVal >= r.players.length) return r.players.length > 0 ? 0 : -1;
+            return idxVal;
+        };
+
+        g.dealer_index = adjustIdx(g.dealer_index);
+        g.sb_index = adjustIdx(g.sb_index);
+        g.bb_index = adjustIdx(g.bb_index);
+        g.last_raiser_index = adjustIdx(g.last_raiser_index);
+        g.acted_players = (g.acted_players || []).filter(id => id !== target.id);
+
+        const eligible = r.players.filter(p => p.status === 'active' || p.status === 'all_in');
+        if (eligible.length === 1) {
+            let sweep = 0;
+            r.players.forEach(p => { sweep += p.current_bet; p.current_bet = 0; });
+            const winner = eligible[0];
+            const totalWin = g.pot + sweep;
+            winner.chips += totalWin;
+            g.pot = 0;
+            g.current_round_pot = 0;
+            g.round_stage = 'hand_ended';
+            g.current_turn_index = -1;
+            g.winners = [{ player_id: winner.id, player_name: winner.name, win_amount: totalWin }];
+            g.logs.push(`${target.name} dikeluarkan oleh Host. ${winner.name} memenangkan pot ${fmt(totalWin)} chip.`);
+        } else if (wasTurn) {
+            const activeNonAllin = r.players.filter(p => p.status === 'active');
+            const allMatched = activeNonAllin.every(p => g.acted_players.includes(p.id) && p.current_bet === g.current_highest_bet);
+            if (allMatched || activeNonAllin.length <= 1) {
+                advanceOnlineStage();
+            } else {
+                const startSearch = (targetIdx - 1 + r.players.length) % r.players.length;
+                g.current_turn_index = getNextActivePlayer(startSearch);
+            }
+        } else {
+            g.current_turn_index = adjustIdx(g.current_turn_index);
+        }
+    }
+
+    g.logs.push(`${target.name} dikeluarkan dari meja oleh Host.`);
+    broadcastOnlineState();
+    render();
+    showToast(`${target.name} berhasil dikeluarkan dari meja.`, 'info');
+}
+
 function leaveRoom() {
     if (confirm('Keluar dari permainan saat ini?')) {
+        clearSession();
         if (appState.hostConn) {
             try { appState.hostConn.close(); } catch (e) {}
             appState.hostConn = null;
@@ -1749,17 +1922,57 @@ function leaveRoom() {
     }
 }
 
-// Check URL Params on load
+// Cleanly release WebRTC Peer ID on tab close/reload so reconnect is instant
+window.addEventListener('beforeunload', () => {
+    if (appState.peer) {
+        try { appState.peer.destroy(); } catch (e) {}
+    }
+});
+
+// Check URL Params & Saved Device Session on load
 window.addEventListener('DOMContentLoaded', () => {
     const params = new URLSearchParams(window.location.search);
-    const roomParam = params.get('room');
-    const modeParam = params.get('mode');
+    const roomParam = params.get('room') ? params.get('room').toUpperCase() : '';
+    const modeParam = params.get('mode') || '';
+    const saved = loadSession();
 
+    // 1. Restore active session if matching room (or no conflicting room param)
+    if (saved && (!roomParam || roomParam === saved.roomCode)) {
+        if (saved.isHost && saved.roomSnapshot) {
+            appState.room = saved.roomSnapshot;
+            appState.myPlayerId = saved.playerId;
+            appState.isHost = true;
+            appState.mode = saved.mode || 'online';
+
+            initPeerHost(saved.roomCode);
+
+            const url = new URL(window.location.href);
+            url.searchParams.set('room', saved.roomCode);
+            url.searchParams.set('mode', appState.mode);
+            window.history.replaceState({}, '', url.toString());
+
+            render();
+            showToast(`Sesi Host ${saved.roomCode} dipulihkan!`, 'success');
+            return;
+        } else if (!saved.isHost && saved.roomCode) {
+            switchMode(saved.mode || 'online');
+            const codeInput = document.getElementById('onlineJoinCode');
+            const nameInput = document.getElementById('onlineJoinName');
+            if (codeInput) codeInput.value = saved.roomCode;
+            if (nameInput && saved.playerName) nameInput.value = saved.playerName;
+
+            render();
+            connectToRoomAsClient(saved.roomCode, saved.playerName || 'Pemain', saved.playerId || '', true);
+            return;
+        }
+    }
+
+    // 2. Fallback: Pre-fill from URL invite params
     if (modeParam === 'online' || modeParam === 'irl_p2p') {
         switchMode(modeParam);
         if (roomParam) {
             const codeInput = document.getElementById('onlineJoinCode');
-            if (codeInput) codeInput.value = roomParam.toUpperCase();
+            if (codeInput) codeInput.value = roomParam;
         }
     } else {
         switchMode('offline');
