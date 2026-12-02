@@ -970,7 +970,8 @@ function resolveOnlineShowdown() {
             player_id: w.id,
             player_name: w.name,
             win_amount: split,
-            hand_desc: w.evaluatedHand.rankName
+            hand_desc: w.evaluatedHand.rankName,
+            matched_ids: w.evaluatedHand.matchedIds || []
         });
     });
 
@@ -1274,6 +1275,23 @@ function renderGameTable() {
     document.getElementById('mainPotAmount').innerText = fmt(totalPot);
     document.getElementById('roundPotAmount').innerText = fmt(g.current_round_pot);
 
+    // Evaluate live Card Rank for current user (Real-time) and Winners (at hand_ended)
+    const myPlayer = r.players.find(p => p.id === appState.myPlayerId);
+    let myLiveEval = null;
+    if (isOnline && myPlayer && myPlayer.hole_cards && myPlayer.hole_cards.length > 0 && !myPlayer.hole_cards[0].hidden) {
+        myLiveEval = evaluate7Cards([...myPlayer.hole_cards, ...(r.community_cards || [])]);
+    }
+
+    const isHandEnded = g.round_stage === 'hand_ended';
+    const winnerBoardMatchSet = new Set();
+    if (isOnline && isHandEnded && g.winners) {
+        g.winners.forEach(w => (w.matched_ids || []).forEach(id => winnerBoardMatchSet.add(id)));
+    }
+    const myBoardMatchSet = new Set();
+    if (isOnline && !isHandEnded && myLiveEval && myLiveEval.rank >= 2) {
+        (myLiveEval.matchedIds || []).forEach(id => myBoardMatchSet.add(id));
+    }
+
     // Community Cards Rack (Online: real cards, Offline/IRL: mystery '?' cards)
     const commCardsRack = document.getElementById('communityCardsRack');
     if (isOnline) {
@@ -1281,8 +1299,9 @@ function renderGameTable() {
         commCardsRack.innerHTML = [0, 1, 2, 3, 4].map(idx => {
             const card = r.community_cards[idx];
             if (card) {
+                const isBoardHighlighted = isHandEnded ? winnerBoardMatchSet.has(card.id) : myBoardMatchSet.has(card.id);
                 return `
-                    <div class="card-item ${card.color}">
+                    <div class="card-item ${card.color} ${isBoardHighlighted ? 'card-rank-match' : ''}">
                         <div>${card.label}</div>
                         <div style="font-size: 16px; align-self: center;">${card.symbol}</div>
                         <div style="align-self: flex-end;">${card.label}</div>
@@ -1331,17 +1350,41 @@ function renderGameTable() {
             statusBadge = '<span class="tag-badge tag-busted">BUSTED</span>';
         }
 
-        // Render Hole Cards if in Online mode
+        // Render Hole Cards + Real-time / Winning Card Rank if in Online mode
         let holeCardsHtml = '';
         if (isOnline && p.hole_cards && p.hole_cards.length > 0) {
+            const winInfo = isHandEnded && g.winners ? g.winners.find(w => w.player_id === p.id) : null;
+            let pEval = null;
+            if (!p.hole_cards[0].hidden) {
+                pEval = isMe && myLiveEval ? myLiveEval : evaluate7Cards([...p.hole_cards, ...(r.community_cards || [])]);
+            }
+
+            const seatHighlightSet = new Set();
+            if (isHandEnded) {
+                if (winInfo && winInfo.matched_ids) {
+                    winInfo.matched_ids.forEach(id => seatHighlightSet.add(id));
+                }
+            } else if (isMe && pEval && pEval.rank >= 2) {
+                (pEval.matchedIds || []).forEach(id => seatHighlightSet.add(id));
+            }
+
+            let rankLabelHtml = '';
+            if (isHandEnded && winInfo && winInfo.hand_desc) {
+                rankLabelHtml = `<div class="live-rank-label matched">${winInfo.hand_desc}</div>`;
+            } else if (pEval && pEval.rank > 0) {
+                const isMatched = !isHandEnded && pEval.rank >= 2;
+                rankLabelHtml = `<div class="live-rank-label ${isMatched ? 'matched' : ''}">${pEval.rankName}</div>`;
+            }
+
             holeCardsHtml = `
                 <div class="hole-cards-container">
                     ${p.hole_cards.map(c => {
                         if (c.hidden) {
                             return `<div class="card-item card-back"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 9h6v6H9z"/></svg></div>`;
                         }
+                        const isCardMatch = seatHighlightSet.has(c.id);
                         return `
-                            <div class="card-item ${c.color}">
+                            <div class="card-item ${c.color} ${isCardMatch ? 'card-rank-match' : ''}">
                                 <div>${c.label}</div>
                                 <div style="font-size: 14px; align-self: center;">${c.symbol}</div>
                                 <div style="align-self: flex-end;">${c.label}</div>
@@ -1349,6 +1392,7 @@ function renderGameTable() {
                         `;
                     }).join('')}
                 </div>
+                ${rankLabelHtml}
             `;
         }
 
@@ -1399,7 +1443,7 @@ function renderActionDock() {
 
     // Hand Ended State
     if (g.round_stage === 'hand_ended') {
-        const winText = g.winners?.map(w => `${w.player_name} ${w.hand_desc ? `(${w.hand_desc})` : ''} (+${fmt(w.win_amount)} Chip)`).join(', ') || 'Pemenang ditentukan';
+        const winText = g.winners?.map(w => `${w.player_name} ${w.hand_desc ? `<span class="winner-rank-highlight">(${w.hand_desc})</span>` : ''} (+${fmt(w.win_amount)} Chip)`).join(', ') || 'Pemenang ditentukan';
         dock.innerHTML = `
             <div class="hand-ended-box">
                 <div style="display: flex; align-items: center; gap: 10px; color: var(--gold);">

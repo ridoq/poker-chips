@@ -53,7 +53,7 @@ function shuffleDeck(deck) {
     return d;
 }
 
-// Evaluate 7 cards to find the best 5-card poker hand
+// Evaluate 2 to 7 cards to find the best poker hand and matched card IDs
 // Hand Ranks:
 // 9: Straight Flush / Royal Flush
 // 8: Four of a Kind
@@ -65,8 +65,8 @@ function shuffleDeck(deck) {
 // 2: One Pair
 // 1: High Card
 function evaluate7Cards(cards) {
-    if (!cards || cards.length < 5) {
-        return { rank: 0, rankName: 'Kartu Belum Lengkap', score: 0 };
+    if (!cards || cards.length < 2) {
+        return { rank: 0, rankName: 'Kartu Belum Lengkap', score: 0, matchedIds: [] };
     }
 
     // Sort descending by card value
@@ -78,10 +78,10 @@ function evaluate7Cards(cards) {
 
     sorted.forEach(c => {
         valueCounts[c.val] = (valueCounts[c.val] || 0) + 1;
-        suitCards[c.suit].push(c);
+        if (suitCards[c.suit]) suitCards[c.suit].push(c);
     });
 
-    // Check Flush
+    // Check Flush (5+ cards of same suit)
     let flushSuit = null;
     for (const s in suitCards) {
         if (suitCards[s].length >= 5) {
@@ -94,8 +94,7 @@ function evaluate7Cards(cards) {
     if (flushSuit) {
         const sfCards = suitCards[flushSuit];
         const sfValues = Array.from(new Set(sfCards.map(c => c.val)));
-        // Check Ace-low straight A,2,3,4,5
-        if (sfValues.includes(14)) sfValues.push(1);
+        if (sfValues.includes(14)) sfValues.push(1); // Ace-low straight A,2,3,4,5
 
         for (let i = 0; i <= sfValues.length - 5; i++) {
             if (
@@ -105,10 +104,18 @@ function evaluate7Cards(cards) {
                 sfValues[i + 3] - 1 === sfValues[i + 4]
             ) {
                 const high = sfValues[i];
+                const neededVals = [0, 1, 2, 3, 4].map(offset => {
+                    const v = high - offset;
+                    return v === 1 ? 14 : v;
+                });
+                const matchedIds = neededVals
+                    .map(nv => sfCards.find(c => c.val === nv)?.id)
+                    .filter(Boolean);
+
                 if (high === 14) {
-                    return { rank: 9, rankName: 'Royal Flush', score: 9000000 + high };
+                    return { rank: 9, rankName: 'Royal Flush', score: 9000000 + high, matchedIds };
                 }
-                return { rank: 9, rankName: `Straight Flush (${cardLabel(high)} High)`, score: 9000000 + high };
+                return { rank: 9, rankName: `Straight Flush (${cardLabel(high)} High)`, score: 9000000 + high, matchedIds };
             }
         }
     }
@@ -118,10 +125,12 @@ function evaluate7Cards(cards) {
         if (valueCounts[val] === 4) {
             const quadVal = parseInt(val);
             const kicker = sorted.find(c => c.val !== quadVal)?.val || 0;
+            const matchedIds = sorted.filter(c => c.val === quadVal).map(c => c.id);
             return {
                 rank: 8,
                 rankName: `Four of a Kind (${cardLabel(quadVal)}s)`,
-                score: 8000000 + quadVal * 100 + kicker
+                score: 8000000 + quadVal * 100 + kicker,
+                matchedIds
             };
         }
     }
@@ -140,10 +149,13 @@ function evaluate7Cards(cards) {
     }
 
     if (tripVal !== null && pairVal !== null) {
+        const tripIds = sorted.filter(c => c.val === tripVal).slice(0, 3).map(c => c.id);
+        const pairIds = sorted.filter(c => c.val === pairVal).slice(0, 2).map(c => c.id);
         return {
             rank: 7,
             rankName: `Full House (${cardLabel(tripVal)}s full of ${cardLabel(pairVal)}s)`,
-            score: 7000000 + tripVal * 100 + pairVal
+            score: 7000000 + tripVal * 100 + pairVal,
+            matchedIds: [...tripIds, ...pairIds]
         };
     }
 
@@ -154,13 +166,14 @@ function evaluate7Cards(cards) {
         return {
             rank: 6,
             rankName: `Flush (${cardLabel(top5[0].val)} High)`,
-            score: score
+            score: score,
+            matchedIds: top5.map(c => c.id)
         };
     }
 
     // Check Straight
     const uniqueVals = Array.from(new Set(sorted.map(c => c.val)));
-    if (uniqueVals.includes(14)) uniqueVals.push(1); // Ace low
+    if (uniqueVals.includes(14)) uniqueVals.push(1);
 
     for (let i = 0; i <= uniqueVals.length - 5; i++) {
         if (
@@ -170,10 +183,19 @@ function evaluate7Cards(cards) {
             uniqueVals[i + 3] - 1 === uniqueVals[i + 4]
         ) {
             const high = uniqueVals[i];
+            const neededVals = [0, 1, 2, 3, 4].map(offset => {
+                const v = high - offset;
+                return v === 1 ? 14 : v;
+            });
+            const matchedIds = neededVals
+                .map(nv => sorted.find(c => c.val === nv)?.id)
+                .filter(Boolean);
+
             return {
                 rank: 5,
                 rankName: `Straight (${cardLabel(high)} High)`,
-                score: 5000000 + high
+                score: 5000000 + high,
+                matchedIds
             };
         }
     }
@@ -182,10 +204,12 @@ function evaluate7Cards(cards) {
     if (tripVal !== null) {
         const kickers = sorted.filter(c => c.val !== tripVal).slice(0, 2);
         const score = 4000000 + tripVal * 10000 + (kickers[0]?.val || 0) * 100 + (kickers[1]?.val || 0);
+        const matchedIds = sorted.filter(c => c.val === tripVal).map(c => c.id);
         return {
             rank: 4,
             rankName: `Three of a Kind (${cardLabel(tripVal)}s)`,
-            score: score
+            score: score,
+            matchedIds
         };
     }
 
@@ -195,10 +219,12 @@ function evaluate7Cards(cards) {
         const highPair = pairs[0];
         const lowPair = pairs[1];
         const kicker = sorted.find(c => c.val !== highPair && c.val !== lowPair)?.val || 0;
+        const matchedIds = sorted.filter(c => c.val === highPair || c.val === lowPair).map(c => c.id);
         return {
             rank: 3,
             rankName: `Two Pair (${cardLabel(highPair)}s and ${cardLabel(lowPair)}s)`,
-            score: 3000000 + highPair * 10000 + lowPair * 100 + kicker
+            score: 3000000 + highPair * 10000 + lowPair * 100 + kicker,
+            matchedIds
         };
     }
 
@@ -207,20 +233,25 @@ function evaluate7Cards(cards) {
         const pair = pairs[0];
         const kickers = sorted.filter(c => c.val !== pair).slice(0, 3);
         const score = 2000000 + pair * 100000 + (kickers[0]?.val || 0) * 1000 + (kickers[1]?.val || 0) * 100 + (kickers[2]?.val || 0);
+        const matchedIds = sorted.filter(c => c.val === pair).map(c => c.id);
         return {
             rank: 2,
             rankName: `One Pair (${cardLabel(pair)}s)`,
-            score: score
+            score: score,
+            matchedIds
         };
     }
 
     // High Card
     const top5 = sorted.slice(0, 5);
-    const score = 1000000 + (top5[0]?.val || 0) * 10000 + (top5[1]?.val || 0) * 1000 + (top5[2]?.val || 0) * 100 + (top5[3]?.val || 0) * 10 + (top5[4]?.val || 0);
+    let hcScore = 1000000;
+    const weights = [10000, 1000, 100, 10, 1];
+    top5.forEach((c, idx) => { hcScore += c.val * (weights[idx] || 1); });
     return {
         rank: 1,
         rankName: `High Card (${cardLabel(top5[0].val)})`,
-        score: score
+        score: hcScore,
+        matchedIds: [top5[0].id]
     };
 }
 
