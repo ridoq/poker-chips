@@ -167,13 +167,16 @@ function showToast(msg, type = 'info') {
     }, 3200);
 }
 
-// Toggle Mode (Offline vs Online)
+// Toggle Mode (Offline 1 Meja vs Offline Multi-HP vs Online)
 function switchMode(newMode) {
     appState.mode = newMode;
     document.getElementById('tabOffline').classList.toggle('active', newMode === 'offline');
+    const tabIrl = document.getElementById('tabIrlP2p');
+    if (tabIrl) tabIrl.classList.toggle('active', newMode === 'irl_p2p');
     document.getElementById('tabOnline').classList.toggle('active', newMode === 'online');
+
     document.getElementById('panelOffline').classList.toggle('hidden', newMode !== 'offline');
-    document.getElementById('panelOnline').classList.toggle('hidden', newMode !== 'online');
+    document.getElementById('panelOnline').classList.toggle('hidden', newMode === 'offline');
 }
 
 // =========================================================
@@ -365,6 +368,7 @@ function initNextHandOffline() {
 
     g.logs.push(`=== Putaran #${g.hand_number} Dimulai === | SB: ${fmt(sbAmt)} / BB: ${fmt(bbAmt)}`);
     sound.playClink();
+    render();
 }
 
 function getNextActivePlayer(startIndex) {
@@ -568,6 +572,7 @@ function settleWinnerOffline() {
 
     appState.selectedWinners.clear();
     closeShowdownModal();
+    if (r.mode === 'irl_p2p') broadcastOnlineState();
     render();
 }
 
@@ -591,8 +596,9 @@ function handleCreateOnlineRoom(e) {
 
     const hostPlayerId = 'p_host_' + Math.random().toString(36).substr(2, 6);
 
+    const roomMode = appState.mode === 'irl_p2p' ? 'irl_p2p' : 'online';
     appState.room = {
-        mode: 'online',
+        mode: roomMode,
         code: roomCode,
         deck: [],
         community_cards: [],
@@ -617,7 +623,9 @@ function handleCreateOnlineRoom(e) {
             sb_index: -1,
             bb_index: -1,
             current_turn_index: -1,
-            logs: [`Room Online ${roomCode} dibuat oleh ${hostName}. Bot Bandar siap mengocok kartu!`],
+            logs: [roomMode === 'irl_p2p'
+                ? `Room Multi-HP (Kartu Fisik IRL) ${roomCode} dibuat oleh ${hostName}. Bagikan link ke HP pemain!`
+                : `Room Online ${roomCode} dibuat oleh ${hostName}. Bot Bandar siap mengocok kartu!`],
             winners: []
         },
         players: [
@@ -751,17 +759,19 @@ function startOnlineGame() {
     const g = r.game;
     g.hand_number += 1;
 
-    // 1. Bot Bandar Shuffles Standard 52-Card Deck
-    r.deck = shuffleDeck(createDeck());
+    const isIrlP2p = r.mode === 'irl_p2p';
+
+    // 1. Bot Bandar Shuffles Standard 52-Card Deck (only for online mode)
+    r.deck = isIrlP2p ? [] : shuffleDeck(createDeck());
     r.community_cards = [];
 
-    // 2. Bot Bandar Deals 2 Hole Cards to each active player
+    // 2. Deal 2 Hole Cards to each active player (only for online mode)
     r.players.forEach(p => {
         if (p.chips > 0) {
             p.status = 'active';
             p.current_bet = 0;
             p.total_hand_bet = 0;
-            p.hole_cards = [r.deck.pop(), r.deck.pop()];
+            p.hole_cards = isIrlP2p ? [] : [r.deck.pop(), r.deck.pop()];
         } else {
             p.status = 'busted';
             p.hole_cards = [];
@@ -804,7 +814,9 @@ function startOnlineGame() {
     g.acted_players = [];
     g.winners = [];
 
-    g.logs.push(`🤖 Bot Bandar: Kartu dibagikan! Putaran #${g.hand_number} Pre-Flop dimulai.`);
+    g.logs.push(isIrlP2p
+        ? `🎴 Putaran #${g.hand_number} Pre-Flop dimulai (Kartu Fisik IRL).`
+        : `🤖 Bot Bandar: Kartu dibagikan! Putaran #${g.hand_number} Pre-Flop dimulai.`);
     sound.playClink();
 
     broadcastOnlineState();
@@ -823,25 +835,38 @@ function advanceOnlineStage() {
     g.min_raise = g.big_blind;
     g.acted_players = [];
 
+    const isIrlP2p = r.mode === 'irl_p2p';
+
     if (g.round_stage === 'preflop') {
-        // FLOP: Deal 3 community cards
-        r.deck.pop(); // Burn card
-        r.community_cards = [r.deck.pop(), r.deck.pop(), r.deck.pop()];
+        if (!isIrlP2p) {
+            r.deck.pop(); // Burn card
+            r.community_cards = [r.deck.pop(), r.deck.pop(), r.deck.pop()];
+        }
         g.round_stage = 'flop';
-        g.logs.push('🤖 Bot Bandar membuka FLOP (3 kartu meja).');
+        g.logs.push(isIrlP2p ? '🎴 Tahap FLOP (Buka 3 kartu fisik di meja).' : '🤖 Bot Bandar membuka FLOP (3 kartu meja).');
     } else if (g.round_stage === 'flop') {
-        // TURN: Deal 1 community card
-        r.deck.pop(); // Burn card
-        r.community_cards.push(r.deck.pop());
+        if (!isIrlP2p) {
+            r.deck.pop(); // Burn card
+            r.community_cards.push(r.deck.pop());
+        }
         g.round_stage = 'turn';
-        g.logs.push('🤖 Bot Bandar membuka TURN (kartu ke-4 meja).');
+        g.logs.push(isIrlP2p ? '🎴 Tahap TURN (Buka kartu ke-4 fisik di meja).' : '🤖 Bot Bandar membuka TURN (kartu ke-4 meja).');
     } else if (g.round_stage === 'turn') {
-        // RIVER: Deal 1 community card
-        r.deck.pop(); // Burn card
-        r.community_cards.push(r.deck.pop());
+        if (!isIrlP2p) {
+            r.deck.pop(); // Burn card
+            r.community_cards.push(r.deck.pop());
+        }
         g.round_stage = 'river';
-        g.logs.push('🤖 Bot Bandar membuka RIVER (kartu ke-5 meja).');
+        g.logs.push(isIrlP2p ? '🎴 Tahap RIVER (Buka kartu ke-5 fisik di meja).' : '🤖 Bot Bandar membuka RIVER (kartu ke-5 meja).');
     } else if (g.round_stage === 'river') {
+        if (isIrlP2p) {
+            g.round_stage = 'showdown';
+            g.current_turn_index = -1;
+            g.logs.push('👑 Tahap Showdown! Buka kartu fisik di meja & Host pilih pemenang.');
+            broadcastOnlineState();
+            render();
+            return;
+        }
         // SHOWDOWN: Bot Bandar Evaluates Hands Automatically!
         resolveOnlineShowdown();
         return;
@@ -1261,16 +1286,18 @@ function renderActionDock() {
         return;
     }
 
-    // Showdown Pending (Offline Only - Manual Winner Selection)
-    if (g.round_stage === 'showdown' && isOffline) {
+    // Showdown Pending (Offline & IRL P2P - Manual Winner Selection)
+    if (g.round_stage === 'showdown' && (isOffline || r.mode === 'irl_p2p')) {
         dock.innerHTML = `
             <div class="hand-ended-box">
                 <div style="font-size: 13px; color: var(--text-main);">
                     <strong style="color: var(--gold);">Tahap Showdown:</strong> Buka kartu fisik di meja! Tentukan siapa yang memiliki kombinasi kartu terbaik.
                 </div>
-                <button onclick="openShowdownModal()" class="btn-submit btn-gold" style="width: auto; padding: 12px 24px; margin: 0;">
-                    👑 Pilih Pemenang & Bagi Pot
-                </button>
+                ${(isOffline || appState.isHost) ? `
+                    <button onclick="openShowdownModal()" class="btn-submit btn-gold" style="width: auto; padding: 12px 24px; margin: 0;">
+                        👑 Pilih Pemenang & Bagi Pot
+                    </button>
+                ` : `<div style="font-size: 13px; color: var(--text-muted);">Menunggu Host memilih pemenang...</div>`}
             </div>
         `;
         return;
