@@ -1150,9 +1150,9 @@ body {
 
 /* Card Rank Guide Modal & Mobile Responsiveness */
 .card-rank-modal {
-    max-width: 620px;
-    width: 94%;
-    max-height: 85vh;
+    max-width: 880px;
+    width: 96%;
+    padding: 16px 20px;
     display: flex;
     flex-direction: column;
 }
@@ -1162,36 +1162,34 @@ body {
     align-items: flex-start;
     justify-content: space-between;
     gap: 12px;
-    margin-bottom: 14px;
+    margin-bottom: 10px;
 }
 
 .btn-close-modal {
     background: rgba(255, 255, 255, 0.08);
     border: 1px solid rgba(255, 255, 255, 0.14);
     color: var(--text-main);
-    width: 32px;
-    height: 32px;
+    width: 30px;
+    height: 30px;
     border-radius: 8px;
-    font-size: 20px;
+    font-size: 18px;
     line-height: 1;
     cursor: pointer;
     flex-shrink: 0;
 }
 
 .card-rank-list {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
     gap: 8px;
-    overflow-y: auto;
-    padding-right: 4px;
 }
 
 .rank-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
-    padding: 10px 12px;
+    gap: 8px;
+    padding: 7px 10px;
     background: rgba(15, 23, 42, 0.65);
     border: 1px solid rgba(255, 255, 255, 0.08);
     border-radius: 10px;
@@ -1199,9 +1197,9 @@ body {
 
 .rank-num {
     font-weight: 800;
-    font-size: 13px;
+    font-size: 12px;
     color: var(--gold);
-    min-width: 28px;
+    min-width: 24px;
 }
 
 .rank-info {
@@ -1212,30 +1210,69 @@ body {
 }
 
 .rank-info strong {
-    font-size: 13px;
+    font-size: 12px;
     color: #fff;
 }
 
 .rank-info small {
-    font-size: 11px;
+    font-size: 10px;
     color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .rank-cards {
     display: flex;
-    gap: 4px;
+    gap: 3px;
     flex-shrink: 0;
 }
 
 .rank-cards span {
-    background: #f8fafc;
-    color: #0f172a;
+    background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
+    border: 1px solid #cbd5e1;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.35);
     font-weight: 800;
-    font-size: 11px;
-    padding: 3px 5px;
-    border-radius: 5px;
-    min-width: 24px;
-    text-align: center;
+    font-size: 10px;
+    line-height: 1.05;
+    width: 26px;
+    height: 36px;
+    border-radius: 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+
+.rank-cards span b {
+    font-size: 12px;
+    line-height: 1;
+}
+
+.rank-cards span.rc-red {
+    color: #dc2626;
+}
+
+.rank-cards span.rc-black {
+    color: #0f172a;
+}
+
+@media (max-width: 760px) {
+    .card-rank-list {
+        grid-template-columns: 1fr;
+        gap: 5px;
+    }
+    .rank-row {
+        padding: 5px 8px;
+    }
+    .rank-cards span {
+        width: 22px;
+        height: 30px;
+        font-size: 9px;
+    }
+    .rank-cards span b {
+        font-size: 10px;
+    }
 }
 
 @media (max-width: 640px) {
