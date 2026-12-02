@@ -1,0 +1,347 @@
+/* ==========================================================================
+   PokerChips — Daylight Editorial & Precision Utility Light Theme
+   Inspired by Linear, Stripe Docs, and tactile casino ledger sheets.
+   ========================================================================== */
+
+:root {
+  --bg-canvas: #FAFAFA;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #F4F4F5;
+  --border-subtle: #E5E7EB;
+  --border-strong: #D1D5DB;
+  --text-main: #111827;
+  --text-muted: #6B7280;
+  --accent-primary: #0F766E;
+  --accent-primary-hover: #115E59;
+  --accent-crimson: #B91C1C;
+  --accent-amber: #B45309;
+  --gold: #B45309;
+}
+
+body {
+  background: var(--bg-canvas) !important;
+  color: var(--text-main) !important;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.mono,
+.pot-number,
+.seat-chips,
+.seat-bet-pill,
+.round-pot-chip strong {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace !important;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Top Navbar */
+.top-navbar {
+  background: var(--bg-surface) !important;
+  border-bottom: 1px solid var(--border-subtle) !important;
+  backdrop-filter: none !important;
+  box-shadow: none !important;
+}
+
+.brand-icon {
+  background: var(--accent-primary) !important;
+  color: #FFFFFF !important;
+  box-shadow: none !important;
+  border-radius: 8px !important;
+}
+
+.brand-title {
+  color: var(--text-main) !important;
+  font-weight: 600 !important;
+}
+
+.badge-tag {
+  background: #F0FDFA !important;
+  color: var(--accent-primary) !important;
+  border: 1px solid #CCFBF1 !important;
+  font-weight: 500 !important;
+}
+
+.brand-desc {
+  color: var(--text-muted) !important;
+}
+
+.btn-icon-nav {
+  background: var(--bg-surface) !important;
+  color: var(--text-main) !important;
+  border: 1px solid var(--border-subtle) !important;
+  box-shadow: none !important;
+  transition: background-color 150ms ease-out, border-color 150ms ease-out !important;
+}
+
+.btn-icon-nav:hover {
+  background: var(--bg-subtle) !important;
+  border-color: var(--border-strong) !important;
+}
+
+.btn-danger-nav {
+  color: var(--accent-crimson) !important;
+  border-color: #FECACA !important;
+  background: #FEF2F2 !important;
+}
+
+.btn-danger-nav:hover {
+  background: #FEE2E2 !important;
+}
+
+/* Mode Toggle & Lobby */
+.mode-toggle-bar {
+  background: var(--bg-subtle) !important;
+  border: 1px solid var(--border-subtle) !important;
+  padding: 4px !important;
+  border-radius: 10px !important;
+}
+
+.btn-mode-tab {
+  color: var(--text-muted) !important;
+  font-weight: 500 !important;
+  transition: all 150ms ease-out !important;
+}
+
+.btn-mode-tab.active {
+  background: var(--bg-surface) !important;
+  color: var(--text-main) !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05) !important;
+  border: 1px solid var(--border-subtle) !important;
+}
+
+.hero-title {
+  color: var(--text-main) !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.025em !important;
+}
+
+.hero-gold {
+  color: var(--accent-primary) !important;
+  background: none !important;
+  -webkit-text-fill-color: var(--accent-primary) !important;
+}
+
+.hero-desc {
+  color: var(--text-muted) !important;
+}
+
+/* Cards & Panels */
+.card-box,
+.modal-content {
+  background: var(--bg-surface) !important;
+  border: 1px solid var(--border-subtle) !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04) !important;
+  backdrop-filter: none !important;
+  color: var(--text-main) !important;
+}
+
+.card-title {
+  color: var(--text-main) !important;
+  font-weight: 600 !important;
+}
+
+.form-label {
+  color: #374151 !important;
+  font-weight: 500 !important;
+}
+
+.form-input,
+.form-select {
+  background: var(--bg-surface) !important;
+  color: var(--text-main) !important;
+  border: 1px solid var(--border-strong) !important;
+  transition: border-color 150ms ease-out, box-shadow 150ms ease-out !important;
+}
+
+.form-input:focus,
+.form-select:focus {
+  border-color: var(--accent-primary) !important;
+  box-shadow: 0 0 0 2px rgba(15, 118, 110, 0.15) !important;
+  outline: none !important;
+}
+
+.player-tag {
+  background: var(--bg-subtle) !important;
+  color: var(--text-main) !important;
+  border: 1px solid var(--border-subtle) !important;
+}
+
+.btn-submit,
+.btn-gold {
+  background: var(--accent-primary) !important;
+  color: #FFFFFF !important;
+  border: none !important;
+  box-shadow: none !important;
+  font-weight: 500 !important;
+  transition: background-color 150ms ease-out !important;
+}
+
+.btn-submit:hover,
+.btn-gold:hover {
+  background: var(--accent-primary-hover) !important;
+}
+
+/* Table View & Felt (Clean Ledger Surface) */
+.table-top-bar .info-pill {
+  background: var(--bg-surface) !important;
+  color: var(--text-main) !important;
+  border: 1px solid var(--border-subtle) !important;
+  font-weight: 500 !important;
+}
+
+.stage-badge {
+  background: #F0FDFA !important;
+  color: var(--accent-primary) !important;
+  border: 1px solid #99F6E4 !important;
+  font-weight: 600 !important;
+}
+
+.poker-felt {
+  background: #FFFFFF !important;
+  border: 1px solid var(--border-subtle) !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04) !important;
+  border-radius: 16px !important;
+}
+
+.poker-felt::before {
+  display: none !important;
+}
+
+.pot-label {
+  color: var(--text-muted) !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.06em !important;
+}
+
+.pot-number {
+  color: var(--text-main) !important;
+  font-weight: 600 !important;
+}
+
+.pot-currency {
+  color: var(--accent-primary) !important;
+  font-weight: 600 !important;
+}
+
+.round-pot-chip {
+  background: var(--bg-subtle) !important;
+  color: var(--text-muted) !important;
+  border: 1px solid var(--border-subtle) !important;
+}
+
+.round-pot-chip strong {
+  color: var(--text-main) !important;
+}
+
+.recent-ticker-pill {
+  background: var(--bg-subtle) !important;
+  color: var(--text-muted) !important;
+  border: 1px solid var(--border-subtle) !important;
+}
+
+/* Community Cards */
+.card-item {
+  background: #FFFFFF !important;
+  border: 1px solid var(--border-strong) !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06) !important;
+}
+
+.card-item.placeholder {
+  background: var(--bg-subtle) !important;
+  border: 1px dashed var(--border-strong) !important;
+  box-shadow: none !important;
+}
+
+.card-item.mystery-card {
+  background: #F8FAFC !important;
+  border: 1px solid var(--accent-primary) !important;
+  box-shadow: 0 1px 3px rgba(15, 118, 110, 0.12) !important;
+}
+
+/* Player Seats (Outside Table) */
+.seat-card {
+  background: var(--bg-surface) !important;
+  border: 1px solid var(--border-subtle) !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03) !important;
+  transition: border-color 150ms ease-out, box-shadow 150ms ease-out !important;
+}
+
+.seat-card.active-turn {
+  border: 2px solid var(--accent-primary) !important;
+  box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.12) !important;
+}
+
+.seat-name {
+  color: var(--text-main) !important;
+  font-weight: 600 !important;
+}
+
+.seat-chips {
+  color: var(--text-muted) !important;
+}
+
+.seat-bet-pill {
+  background: #F0FDFA !important;
+  color: var(--accent-primary) !important;
+  border: 1px solid #CCFBF1 !important;
+}
+
+/* Action Dock */
+.action-dock {
+  background: var(--bg-surface) !important;
+  border: 1px solid var(--border-subtle) !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05) !important;
+}
+
+.btn-act-fold {
+  background: #FEF2F2 !important;
+  color: var(--accent-crimson) !important;
+  border: 1px solid #FECACA !important;
+}
+
+.btn-act-fold:hover {
+  background: #FEE2E2 !important;
+}
+
+.btn-act-call {
+  background: var(--accent-primary) !important;
+  color: #FFFFFF !important;
+  border: 1px solid var(--accent-primary) !important;
+}
+
+.btn-act-call:hover {
+  background: var(--accent-primary-hover) !important;
+}
+
+.btn-act-raise {
+  background: #FFFBEB !important;
+  color: var(--accent-amber) !important;
+  border: 1px solid #FDE68A !important;
+}
+
+.btn-act-raise:hover {
+  background: #FEF3C7 !important;
+}
+
+/* Card Rank Modal in Light Mode */
+.rank-row {
+  background: var(--bg-canvas) !important;
+  border: 1px solid var(--border-subtle) !important;
+}
+
+.rank-info strong {
+  color: var(--text-main) !important;
+}
+
+.btn-close-modal {
+  background: var(--bg-subtle) !important;
+  border: 1px solid var(--border-subtle) !important;
+  color: var(--text-main) !important;
+}
+
+/* Footer */
+.app-footer {
+  background: transparent !important;
+  color: var(--text-muted) !important;
+  border-top: 1px solid var(--border-subtle) !important;
+}
