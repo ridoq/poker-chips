@@ -1154,7 +1154,7 @@ function renderGameTable() {
     document.getElementById('mainPotAmount').innerText = fmt(totalPot);
     document.getElementById('roundPotAmount').innerText = fmt(g.current_round_pot);
 
-    // Community Cards Rack for Online Mode (Bot Bandar)
+    // Community Cards Rack (Online: real cards, Offline/IRL: mystery '?' cards)
     const commCardsRack = document.getElementById('communityCardsRack');
     if (isOnline) {
         commCardsRack.classList.remove('hidden');
@@ -1172,7 +1172,21 @@ function renderGameTable() {
             return `<div class="card-item placeholder"></div>`;
         }).join('');
     } else {
-        commCardsRack.classList.add('hidden');
+        commCardsRack.classList.remove('hidden');
+        const revealedCount = g.round_stage === 'flop' ? 3
+            : g.round_stage === 'turn' ? 4
+            : (g.round_stage === 'river' || g.round_stage === 'showdown' || g.round_stage === 'hand_ended') ? 5
+            : 0;
+        commCardsRack.innerHTML = [0, 1, 2, 3, 4].map(idx => {
+            if (idx < revealedCount) {
+                return `
+                    <div class="card-item mystery-card" style="animation-delay: ${idx * 70}ms;">
+                        <div style="font-size: 22px; font-weight: 800; margin: auto; color: var(--gold);">?</div>
+                    </div>
+                `;
+            }
+            return `<div class="card-item placeholder"></div>`;
+        }).join('');
     }
 
     // Render Seats
