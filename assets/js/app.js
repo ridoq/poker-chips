@@ -160,7 +160,10 @@ const appState = {
     lastChatCount: 0,
     isChatOpen: false,
     podiumShown: false,
-    seatChatBubbles: {}
+    seatChatBubbles: {},
+    autoNextTimer: null,
+    autoNextCountdownInterval: null,
+    localAutoNextTarget: 0
 };
 
 function getClientUid() {
@@ -567,6 +570,120 @@ function finalizeHandOutcome(totalPot) {
         r.tournamentEnded = false;
         r.podiumWinners = [];
     }
+
+    if (r.mode === 'online' && g.round_stage === 'hand_ended') {
+        if (!r.tournamentEnded && survivors.length >= 2 && appState.isHost) {
+            scheduleOnlineAutoNextRound(10000);
+        } else {
+            clearAutoNextRoundTimers();
+            g.auto_next_at = 0;
+        }
+    }
+}
+
+function clearAutoNextRoundTimers(resetTarget = true) {
+    if (appState.autoNextTimer) {
+        clearTimeout(appState.autoNextTimer);
+        appState.autoNextTimer = null;
+    }
+    if (appState.autoNextCountdownInterval) {
+        clearInterval(appState.autoNextCountdownInterval);
+        appState.autoNextCountdownInterval = null;
+    }
+    if (resetTarget) {
+        appState.localAutoNextTarget = 0;
+    }
+}
+
+function scheduleOnlineAutoNextRound(delayMs = 10000) {
+    clearAutoNextRoundTimers();
+    const r = appState.room;
+    const g = r?.game;
+    if (!r || !g || !appState.isHost || r.mode !== 'online' || g.round_stage !== 'hand_ended') return;
+    if (r.tournamentEnded || r.players.filter(p => p.chips > 0).length < 2) {
+        g.auto_next_at = 0;
+        return;
+    }
+
+    const safeDelay = Math.max(0, Number(delayMs) || 0);
+    g.auto_next_at = Date.now() + safeDelay;
+    appState.localAutoNextTarget = g.auto_next_at;
+
+    appState.autoNextTimer = setTimeout(() => {
+        appState.autoNextTimer = null;
+        const curr = appState.room;
+        if (!curr || !appState.isHost || curr.mode !== 'online') return;
+        if (curr.game?.round_stage !== 'hand_ended' || curr.tournamentEnded) return;
+        if (curr.players.filter(p => p.chips > 0).length < 2) return;
+        startOnlineGame();
+    }, safeDelay);
+}
+
+function syncClientAutoNextTarget(room) {
+    if (room?.mode === 'online' && room.game?.round_stage === 'hand_ended' && !room.tournamentEnded && room.game.auto_next_remaining_ms > 0) {
+        appState.localAutoNextTarget = Date.now() + room.game.auto_next_remaining_ms;
+    } else {
+        appState.localAutoNextTarget = 0;
+    }
+}
+
+function getAutoNextRemainingSeconds() {
+    const r = appState.room;
+    const target = appState.isHost ? (r?.game?.auto_next_at || 0) : (appState.localAutoNextTarget || 0);
+    if (!target) return 0;
+    return Math.max(0, Math.ceil((target - Date.now()) / 1000));
+}
+
+function getAutoNextHostLabel(remSec) {
+    return remSec > 0 ? `Lanjut Sekarang (${remSec}d)` : 'Memulai Putaran...';
+}
+
+function getAutoNextClientHtml(remSec) {
+    return remSec > 0
+        ? `Putaran berikutnya dimulai otomatis dalam <strong style="color: var(--poker-green);">${remSec} detik</strong>...`
+        : 'Memulai putaran berikutnya...';
+}
+
+function updateAutoNextCountdownDOM() {
+    const r = appState.room;
+    const g = r?.game;
+    if (!r || !g || r.mode !== 'online' || g.round_stage !== 'hand_ended' || r.tournamentEnded) {
+        if (appState.autoNextCountdownInterval) {
+            clearInterval(appState.autoNextCountdownInterval);
+            appState.autoNextCountdownInterval = null;
+        }
+        return;
+    }
+
+    const remSec = getAutoNextRemainingSeconds();
+    const hostLabel = document.getElementById('autoNextActionLabel');
+    if (hostLabel) {
+        hostLabel.innerText = getAutoNextHostLabel(remSec);
+    }
+    const clientLabel = document.getElementById('autoNextClientLabel');
+    if (clientLabel) {
+        clientLabel.innerHTML = getAutoNextClientHtml(remSec);
+    }
+}
+
+function ensureAutoNextCountdownInterval() {
+    const r = appState.room;
+    const g = r?.game;
+    const active = r && g && r.mode === 'online' && g.round_stage === 'hand_ended' && !r.tournamentEnded
+        && r.players.filter(p => p.chips > 0).length >= 2
+        && (appState.isHost ? g.auto_next_at > 0 : appState.localAutoNextTarget > 0);
+
+    if (!active) {
+        if (appState.autoNextCountdownInterval) {
+            clearInterval(appState.autoNextCountdownInterval);
+            appState.autoNextCountdownInterval = null;
+        }
+        return;
+    }
+
+    if (!appState.autoNextCountdownInterval) {
+        appState.autoNextCountdownInterval = setInterval(updateAutoNextCountdownDOM, 250);
+    }
 }
 
 // Execute Player Action (Offline)
@@ -957,6 +1074,11 @@ function getSanitizedRoomForPlayer(playerId) {
             }
         });
     }
+    if (clone.mode === 'online' && clone.game?.round_stage === 'hand_ended' && clone.game.auto_next_at > 0) {
+        clone.game.auto_next_remaining_ms = Math.max(0, clone.game.auto_next_at - Date.now());
+    } else if (clone.game) {
+        clone.game.auto_next_remaining_ms = 0;
+    }
     return clone;
 }
 
@@ -976,6 +1098,9 @@ function broadcastOnlineState() {
 function startOnlineGame() {
     const r = appState.room;
     const g = r.game;
+
+    clearAutoNextRoundTimers();
+    if (g) g.auto_next_at = 0;
 
     let eligible = 0;
     r.players.forEach(p => {
@@ -1400,6 +1525,7 @@ function connectToRoomAsClient(roomCode, playerName, knownPlayerId = '', isAutoR
                 appState.lastChatCount = (data.room.chats || []).length;
                 appState.unreadChats = 0;
                 appState.podiumShown = false;
+                syncClientAutoNextTarget(data.room);
 
                 const url = new URL(window.location.href);
                 url.searchParams.set('room', data.room.code);
@@ -1415,6 +1541,7 @@ function connectToRoomAsClient(roomCode, playerName, knownPlayerId = '', isAutoR
             } else if (data.type === 'KICKED') {
                 clearTimeout(safetyTimeout);
                 resetJoinLock();
+                clearAutoNextRoundTimers();
                 clearSession();
                 if (appState.hostConn) { try { appState.hostConn.close(); } catch (e) {} appState.hostConn = null; }
                 if (appState.peer) { try { appState.peer.destroy(); } catch (e) {} appState.peer = null; }
@@ -1431,6 +1558,7 @@ function connectToRoomAsClient(roomCode, playerName, knownPlayerId = '', isAutoR
                     appState.lastTrackedHand = incomingHand;
                     appState.showMyCards = false;
                 }
+                syncClientAutoNextTarget(data.room);
                 appState.room = data.room;
                 render();
             }
@@ -1484,6 +1612,7 @@ function render() {
     const chatNavBtn = document.getElementById('btnChatNav');
 
     if (!appState.room) {
+        clearAutoNextRoundTimers();
         viewLobby.classList.remove('hidden');
         viewWaiting.classList.add('hidden');
         viewGame.classList.add('hidden');
@@ -1508,6 +1637,8 @@ function render() {
         viewGame.classList.remove('hidden');
         renderGameTable();
     }
+
+    ensureAutoNextCountdownInterval();
 
     if (appState.room.tournamentEnded && appState.room.podiumWinners?.length > 0 && !appState.podiumShown) {
         appState.podiumShown = true;
@@ -1800,6 +1931,9 @@ function renderActionDock() {
     // Hand Ended State
     if (g.round_stage === 'hand_ended') {
         const winText = g.winners?.map(w => `${w.player_name} ${w.hand_desc ? `<span class="winner-rank-highlight">(${w.hand_desc})</span>` : ''} (+${fmt(w.win_amount)} Chip)`).join(', ') || 'Pemenang ditentukan';
+        const hasAutoNext = r.mode === 'online' && !r.tournamentEnded && r.players.filter(p => p.chips > 0).length >= 2
+            && (appState.isHost ? g.auto_next_at > 0 : appState.localAutoNextTarget > 0);
+        const remSec = hasAutoNext ? getAutoNextRemainingSeconds() : 0;
         contentHtml = `
             <div class="hand-ended-box">
                 <div style="display: flex; align-items: center; gap: 10px; color: var(--gold);">
@@ -1811,10 +1945,10 @@ function renderActionDock() {
                 </div>
                 ${(isOffline || appState.isHost) ? `
                     <button onclick="${isOffline ? 'initNextHandOffline()' : 'startOnlineGame()'}" class="btn-submit btn-gold" style="width: auto; padding: 12px 24px; margin: 0;">
-                        <span>Lanjut Putaran Berikutnya</span>
+                        <span id="autoNextActionLabel">${hasAutoNext ? getAutoNextHostLabel(remSec) : 'Lanjut Putaran Berikutnya'}</span>
                         <span>&rarr;</span>
                     </button>
-                ` : `<div style="font-size: 13px; color: var(--text-muted);">Menunggu Host memulai putaran baru...</div>`}
+                ` : `<div id="autoNextClientLabel" style="font-size: 13px; color: var(--text-muted);">${hasAutoNext ? getAutoNextClientHtml(remSec) : 'Menunggu Host memulai putaran baru...'}</div>`}
             </div>
         `;
     } else if (g.round_stage === 'showdown' && (isOffline || r.mode === 'irl_p2p')) {
@@ -2158,6 +2292,11 @@ function kickPlayer(playerId) {
         }
     }
 
+    if (r.mode === 'online' && g.round_stage === 'hand_ended' && r.players.filter(p => p.chips > 0).length < 2) {
+        clearAutoNextRoundTimers();
+        g.auto_next_at = 0;
+    }
+
     g.logs.push(`${target.name} dikeluarkan dari meja oleh Host.`);
     broadcastOnlineState();
     render();
@@ -2166,6 +2305,7 @@ function kickPlayer(playerId) {
 
 function leaveRoom() {
     if (confirm('Keluar dari permainan saat ini?')) {
+        clearAutoNextRoundTimers();
         clearSession();
         if (appState.hostConn) {
             try { appState.hostConn.close(); } catch (e) {}
@@ -2218,6 +2358,12 @@ window.addEventListener('DOMContentLoaded', () => {
             appState.unreadChats = 0;
 
             initPeerHost(saved.roomCode);
+
+            if (appState.room.mode === 'online' && appState.room.game?.round_stage === 'hand_ended' && !appState.room.tournamentEnded) {
+                const rawRem = (appState.room.game.auto_next_at || 0) - Date.now();
+                const resumeDelay = rawRem > 3000 ? Math.min(10000, rawRem) : 3000;
+                scheduleOnlineAutoNextRound(resumeDelay);
+            }
 
             const url = new URL(window.location.href);
             url.searchParams.set('room', saved.roomCode);
