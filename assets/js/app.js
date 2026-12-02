@@ -152,8 +152,18 @@ const appState = {
     // UI state
     selectedWinners: new Set(),
     activeRaiseAmount: 0,
-    isTurnAlerted: false
+    isTurnAlerted: false,
+    isJoining: false
 };
+
+function getClientUid() {
+    let uid = sessionStorage.getItem('pokerchips_client_uid');
+    if (!uid) {
+        uid = 'uid_' + Math.random().toString(36).substr(2, 9);
+        sessionStorage.setItem('pokerchips_client_uid', uid);
+    }
+    return uid;
+}
 
 // Number formatter
 function fmt(num) {
@@ -662,7 +672,7 @@ function handleCreateOnlineRoom(e) {
 
     const url = new URL(window.location.href);
     url.searchParams.set('room', roomCode);
-    url.searchParams.set('mode', 'online');
+    url.searchParams.set('mode', roomMode);
     window.history.replaceState({}, '', url.toString());
 
     render();
@@ -674,6 +684,12 @@ function initPeerHost(roomCode) {
         showToast('Library WebRTC belum termuat. Cek koneksi internet!', 'error');
         return;
     }
+
+    if (appState.peer) {
+        try { appState.peer.destroy(); } catch (e) {}
+        appState.peer = null;
+    }
+    appState.connections = [];
 
     const peerId = 'pokerchips-' + roomCode.replace(/[^A-Z0-9]/gi, '');
     try {
@@ -687,6 +703,8 @@ function initPeerHost(roomCode) {
     });
 
     appState.peer.on('connection', conn => {
+        // Deduplicate connection by peer ID
+        appState.connections = appState.connections.filter(c => c.peer !== conn.peer);
         appState.connections.push(conn);
 
         conn.on('data', data => {
@@ -700,12 +718,47 @@ function initPeerHost(roomCode) {
 }
 
 function handleHostIncomingMessage(conn, data) {
+    if (!appState.room) return;
+
     if (data.type === 'JOIN') {
+        const cleanName = (data.playerName || '').trim() || `Pemain ${appState.room.players.length + 1}`;
+        const clientUid = data.clientUid || conn.peer;
+
+        // Check if this client/peer/name already exists in the room (prevent double join!)
+        const existing = appState.room.players.find(p =>
+            (p.client_uid && p.client_uid === clientUid) ||
+            (p.peer_id && p.peer_id === conn.peer) ||
+            (!p.is_host && p.name.toLowerCase() === cleanName.toLowerCase())
+        );
+
+        if (existing) {
+            existing.peer_id = conn.peer;
+            existing.client_uid = clientUid;
+            conn.playerId = existing.id;
+
+            conn.send({
+                type: 'WELCOME',
+                playerId: existing.id,
+                room: getSanitizedRoomForPlayer(existing.id)
+            });
+
+            broadcastOnlineState();
+            render();
+            return;
+        }
+
+        if (appState.room.players.length >= appState.room.settings.max_players) {
+            conn.send({ type: 'ERROR', message: 'Room sudah penuh!' });
+            return;
+        }
+
         const newId = 'p_' + Math.random().toString(36).substr(2, 6);
         const seat = appState.room.players.length;
         const newPlayer = {
             id: newId,
-            name: data.playerName || 'Pemain ' + (seat + 1),
+            client_uid: clientUid,
+            peer_id: conn.peer,
+            name: cleanName,
             seat: seat,
             chips: appState.room.settings.starting_chips,
             current_bet: 0,
@@ -715,8 +768,9 @@ function handleHostIncomingMessage(conn, data) {
             avatar: AVATARS[seat % AVATARS.length],
             hole_cards: []
         };
+        conn.playerId = newId;
         appState.room.players.push(newPlayer);
-        appState.room.game.logs.push(`${newPlayer.name} bergabung ke meja online!`);
+        appState.room.game.logs.push(`${newPlayer.name} bergabung ke meja!`);
 
         // Send welcome back to this peer
         conn.send({
@@ -750,10 +804,9 @@ function broadcastOnlineState() {
     if (!appState.isHost) return;
     appState.connections.forEach(conn => {
         if (conn && conn.open) {
-            // Find which player this conn belongs to
             conn.send({
                 type: 'STATE_UPDATE',
-                room: appState.room // Client can mask cards
+                room: getSanitizedRoomForPlayer(conn.playerId || '')
             });
         }
     });
@@ -1014,33 +1067,80 @@ function handleJoinOnlineRoom(e) {
     e.preventDefault();
     sound.init();
 
+    if (appState.isJoining || appState.room) {
+        return;
+    }
+
     const roomCode = document.getElementById('onlineJoinCode').value.trim().toUpperCase();
     const playerName = document.getElementById('onlineJoinName').value.trim() || 'Pemain';
 
     if (!roomCode) {
-        showToast('Masukkan kode room online!', 'warning');
+        showToast('Masukkan kode room!', 'warning');
         return;
+    }
+
+    if (typeof Peer === 'undefined') {
+        showToast('Library WebRTC belum termuat. Cek koneksi internet!', 'error');
+        return;
+    }
+
+    appState.isJoining = true;
+    const submitBtn = e.target.querySelector('button[type="submit"]');
+    if (submitBtn) submitBtn.disabled = true;
+
+    const resetJoinLock = () => {
+        appState.isJoining = false;
+        if (submitBtn) submitBtn.disabled = false;
+    };
+
+    if (appState.hostConn) {
+        try { appState.hostConn.close(); } catch (err) {}
+        appState.hostConn = null;
+    }
+    if (appState.peer) {
+        try { appState.peer.destroy(); } catch (err) {}
+        appState.peer = null;
     }
 
     const peerId = 'pokerchips-' + roomCode.replace(/[^A-Z0-9]/gi, '');
     appState.peer = new Peer();
 
+    const safetyTimeout = setTimeout(() => {
+        if (appState.isJoining && !appState.room) {
+            resetJoinLock();
+            showToast('Koneksi timeout. Pastikan kode room benar & Host online!', 'error');
+        }
+    }, 10000);
+
     appState.peer.on('open', myId => {
         console.log('Client Peer Ready, connecting to host:', peerId);
-        const conn = appState.peer.connect(peerId);
+        const conn = appState.peer.connect(peerId, { reliable: true });
         appState.hostConn = conn;
+        let hasSentJoin = false;
 
         conn.on('open', () => {
-            conn.send({ type: 'JOIN', playerName: playerName });
+            if (hasSentJoin) return;
+            hasSentJoin = true;
+            conn.send({
+                type: 'JOIN',
+                playerName: playerName,
+                clientUid: getClientUid()
+            });
         });
 
         conn.on('data', data => {
             if (data.type === 'WELCOME') {
+                clearTimeout(safetyTimeout);
+                resetJoinLock();
                 appState.myPlayerId = data.playerId;
                 appState.isHost = false;
                 appState.room = data.room;
                 render();
-                showToast(`Berhasil bergabung ke Meja Online ${roomCode}!`, 'success');
+                showToast(`Berhasil bergabung ke Meja ${roomCode}!`, 'success');
+            } else if (data.type === 'ERROR') {
+                clearTimeout(safetyTimeout);
+                resetJoinLock();
+                showToast(data.message || 'Gagal masuk ke room!', 'error');
             } else if (data.type === 'STATE_UPDATE') {
                 appState.room = data.room;
                 render();
@@ -1048,9 +1148,18 @@ function handleJoinOnlineRoom(e) {
         });
 
         conn.on('error', err => {
+            clearTimeout(safetyTimeout);
+            resetJoinLock();
             console.error('Peer connection error:', err);
             showToast('Gagal terhubung ke Host. Pastikan kode room benar!', 'error');
         });
+    });
+
+    appState.peer.on('error', err => {
+        clearTimeout(safetyTimeout);
+        resetJoinLock();
+        console.error('Peer error:', err);
+        showToast('Gagal menghubungkan PeerJS. Coba lagi!', 'error');
     });
 }
 
@@ -1514,7 +1623,7 @@ function openRebuyModal() {
     listEl.innerHTML = appState.room.players.map(p => `
         <div style="background: var(--bg-card-subtle); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 12px 14px; display: flex; align-items: center; justify-content: space-between;">
             <div style="display: flex; align-items: center; gap: 10px;">
-                <span style="font-size: 24px;">${p.avatar}</span>
+                <span class="seat-avatar" style="width:36px;height:36px;">${p.avatar}</span>
                 <div>
                     <div style="font-weight: 800; font-size: 13px;">${p.name}</div>
                     <div class="mono" style="font-size: 11px; color: var(--gold); font-weight: 700;">${fmt(p.chips)} Chip</div>
@@ -1577,9 +1686,16 @@ function closeQRModal() {
 
 function leaveRoom() {
     if (confirm('Keluar dari permainan saat ini?')) {
+        if (appState.hostConn) {
+            try { appState.hostConn.close(); } catch (e) {}
+            appState.hostConn = null;
+        }
         if (appState.peer) {
             try { appState.peer.destroy(); } catch (e) {}
+            appState.peer = null;
         }
+        appState.connections = [];
+        appState.isJoining = false;
         appState.room = null;
         const url = new URL(window.location.href);
         url.searchParams.delete('room');
