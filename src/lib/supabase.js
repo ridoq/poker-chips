@@ -1,7 +1,10 @@
 import { createClient } from '@supabase/supabase-js';
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL?.trim() || '';
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim() || '';
+const DEFAULT_SUPABASE_URL = 'https://zbftchvazxglnqoojccg.supabase.co';
+const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_FB3kIzYkF7uQLBWGpG0P2g_EcvOrJQK';
+
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL?.trim() || DEFAULT_SUPABASE_URL;
+const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim() || DEFAULT_SUPABASE_ANON_KEY;
 
 export const INITIAL_USER_CHIPS = 20000;
 export const DAILY_LOGIN_BONUS = 2000;
