@@ -2788,57 +2788,6 @@ function renderShowdownModal() {
             </div>
         `;
     }).join('');
-
-    // Chip Flight Animations (Bet -> Pot & Pot -> Winner)
-    const handAnimKey = `${r.room_code || 'local'}:${g.hand_number}:${g.round_stage}`;
-    const potCenterEl = document.querySelector('#viewGame .felt-pot-center');
-    if (prevBetAnimState.handKey !== `${r.room_code || 'local'}:${g.hand_number}`) {
-        prevBetAnimState = {
-            handKey: `${r.room_code || 'local'}:${g.hand_number}`,
-            bets: Object.fromEntries(r.players.map(pl => [pl.id, pl.current_bet || 0]))
-        };
-    } else {
-        r.players.forEach(pl => {
-            const prevBet = prevBetAnimState.bets[pl.id] || 0;
-            const currBet = pl.current_bet || 0;
-            if (currBet > prevBet && potCenterEl) {
-                const seatEl = seatsContainer.querySelector(`.seat-card[data-player-id="${pl.id}"]`);
-                animateChipsFly(seatEl, potCenterEl, 3);
-            }
-            prevBetAnimState.bets[pl.id] = currBet;
-        });
-    }
-
-    if (isHandEnded && g.winners?.length > 0 && lastWinAnimKey !== handAnimKey && potCenterEl) {
-        lastWinAnimKey = handAnimKey;
-        g.winners.forEach(w => {
-            const winSeatEl = seatsContainer.querySelector(`.seat-card[data-player-id="${w.player_id}"]`);
-            if (winSeatEl) animateChipsFly(potCenterEl, winSeatEl, 6);
-        });
-    }
-
-    // Trophy / Achievement Progressive Counter Detection
-    const achHandKey = `${r.room_code || 'local'}:${g.hand_number}`;
-    if (isHandEnded && lastAchHandKey !== achHandKey && myPlayer && engineCallbacks.onUnlockAchievements) {
-        lastAchHandKey = achHandKey;
-        const deltas = {};
-        const myWin = (g.winners || []).find(w => w.player_id === myPlayer.id);
-        if (myWin) {
-            deltas.hand_wins = 1;
-            if (myPlayer.status === 'all_in') deltas.all_in_wins = 1;
-            const desc = String(myWin.hand_desc || '').toLowerCase();
-            if (desc.includes('two pair')) deltas.two_pair_wins = 1;
-            if (desc.includes('straight flush') || desc.includes('royal flush')) deltas.royal_wins = 1;
-            else if (desc.includes('straight')) deltas.straight_wins = 1;
-            if (desc.includes('flush') && !desc.includes('straight') && !desc.includes('royal')) deltas.flush_wins = 1;
-            if (desc.includes('full house')) deltas.full_house_wins = 1;
-            if (desc.includes('four of a kind')) deltas.four_kind_wins = 1;
-        }
-        const maxValues = { peak_chips: myPlayer.chips || 0 };
-        if (Object.keys(deltas).length > 0 || (myPlayer.chips || 0) >= 30000) {
-            engineCallbacks.onUnlockAchievements({ deltas, maxValues });
-        }
-    }
 }
 
 // Rebuy Modal
@@ -3339,57 +3288,6 @@ function renderChatMessages() {
             </div>
         `;
     }).join('');
-
-    // Chip Flight Animations (Bet -> Pot & Pot -> Winner)
-    const handAnimKey = `${r.room_code || 'local'}:${g.hand_number}:${g.round_stage}`;
-    const potCenterEl = document.querySelector('#viewGame .felt-pot-center');
-    if (prevBetAnimState.handKey !== `${r.room_code || 'local'}:${g.hand_number}`) {
-        prevBetAnimState = {
-            handKey: `${r.room_code || 'local'}:${g.hand_number}`,
-            bets: Object.fromEntries(r.players.map(pl => [pl.id, pl.current_bet || 0]))
-        };
-    } else {
-        r.players.forEach(pl => {
-            const prevBet = prevBetAnimState.bets[pl.id] || 0;
-            const currBet = pl.current_bet || 0;
-            if (currBet > prevBet && potCenterEl) {
-                const seatEl = seatsContainer.querySelector(`.seat-card[data-player-id="${pl.id}"]`);
-                animateChipsFly(seatEl, potCenterEl, 3);
-            }
-            prevBetAnimState.bets[pl.id] = currBet;
-        });
-    }
-
-    if (isHandEnded && g.winners?.length > 0 && lastWinAnimKey !== handAnimKey && potCenterEl) {
-        lastWinAnimKey = handAnimKey;
-        g.winners.forEach(w => {
-            const winSeatEl = seatsContainer.querySelector(`.seat-card[data-player-id="${w.player_id}"]`);
-            if (winSeatEl) animateChipsFly(potCenterEl, winSeatEl, 6);
-        });
-    }
-
-    // Trophy / Achievement Progressive Counter Detection
-    const achHandKey = `${r.room_code || 'local'}:${g.hand_number}`;
-    if (isHandEnded && lastAchHandKey !== achHandKey && myPlayer && engineCallbacks.onUnlockAchievements) {
-        lastAchHandKey = achHandKey;
-        const deltas = {};
-        const myWin = (g.winners || []).find(w => w.player_id === myPlayer.id);
-        if (myWin) {
-            deltas.hand_wins = 1;
-            if (myPlayer.status === 'all_in') deltas.all_in_wins = 1;
-            const desc = String(myWin.hand_desc || '').toLowerCase();
-            if (desc.includes('two pair')) deltas.two_pair_wins = 1;
-            if (desc.includes('straight flush') || desc.includes('royal flush')) deltas.royal_wins = 1;
-            else if (desc.includes('straight')) deltas.straight_wins = 1;
-            if (desc.includes('flush') && !desc.includes('straight') && !desc.includes('royal')) deltas.flush_wins = 1;
-            if (desc.includes('full house')) deltas.full_house_wins = 1;
-            if (desc.includes('four of a kind')) deltas.four_kind_wins = 1;
-        }
-        const maxValues = { peak_chips: myPlayer.chips || 0 };
-        if (Object.keys(deltas).length > 0 || (myPlayer.chips || 0) >= 30000) {
-            engineCallbacks.onUnlockAchievements({ deltas, maxValues });
-        }
-    }
     box.scrollTop = box.scrollHeight;
 }
 
