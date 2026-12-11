@@ -122,8 +122,9 @@ function PokerAppContent() {
   }, [dailyBonusNotice, clearDailyBonusNotice]);
 
   useEffect(() => {
-    if (!profile) {
-      setIncomingInvites([]);
+    const isPlayingHand = Boolean(engineUi.inRoom && engineUi.roundStage && engineUi.roundStage !== 'waiting');
+    if (!profile || isPlayingHand) {
+      if (!profile) setIncomingInvites([]);
       return;
     }
     let active = true;
@@ -131,19 +132,24 @@ function PokerAppContent() {
       try {
         const rows = await listIncomingInvites();
         if (active) {
-          setIncomingInvites((rows || []).filter((r) => r.room_code !== engineUi.roomCode));
+          const filtered = (rows || []).filter((r) => r.room_code !== engineUi.roomCode);
+          setIncomingInvites((prev) => {
+            const prevKey = prev.map((x) => x.id).join(',');
+            const nextKey = filtered.map((x) => x.id).join(',');
+            return prevKey === nextKey ? prev : filtered;
+          });
         }
       } catch {
         // ignore polling error
       }
     };
     poll();
-    const timer = setInterval(poll, 5000);
+    const timer = setInterval(poll, 8000);
     return () => {
       active = false;
       clearInterval(timer);
     };
-  }, [profile, engineUi.roomCode, listIncomingInvites]);
+  }, [profile, engineUi.inRoom, engineUi.roundStage, engineUi.roomCode, listIncomingInvites]);
 
   const handleAcceptInvite = async (inv) => {
     setIncomingInvites((prev) => prev.filter((x) => x.id !== inv.id));

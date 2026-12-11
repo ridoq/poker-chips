@@ -1312,6 +1312,7 @@ function getSanitizedRoomForPlayer(playerId) {
 
 function broadcastOnlineState() {
     if (!appState.isHost) return;
+    appState.connections = appState.connections.filter(conn => conn && conn.open);
     appState.connections.forEach(conn => {
         safeSendConn(conn, {
             type: 'STATE_UPDATE',
@@ -2061,9 +2062,11 @@ function triggerPlayerAction(actionType, amt = 0) {
 // UI RENDERERS & MODALS
 // =========================================================
 
+let lastReactStateKey = '';
+
 function notifyReactState() {
     if (typeof engineCallbacks.onRender === 'function') {
-        engineCallbacks.onRender({
+        const next = {
             inRoom: Boolean(appState.room),
             showLobby: Boolean(appState.showLobby),
             mode: appState.room?.mode || appState.mode,
@@ -2072,7 +2075,11 @@ function notifyReactState() {
             roundStage: appState.room?.game?.round_stage || null,
             sfxVolume: appState.settings?.sfxVolume ?? 100,
             unreadChats: appState.unreadChats || 0
-        });
+        };
+        const key = `${next.inRoom}|${next.showLobby}|${next.mode}|${next.roomCode}|${next.startingChips}|${next.roundStage}|${next.sfxVolume}|${next.unreadChats}`;
+        if (key === lastReactStateKey) return;
+        lastReactStateKey = key;
+        engineCallbacks.onRender(next);
     }
 }
 

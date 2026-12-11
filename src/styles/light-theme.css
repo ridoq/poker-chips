@@ -52,10 +52,8 @@ body {
    APPLE TRANSLUCENT FROSTED NAVBAR
    ========================================================= */
 .app-header {
-  background: rgba(251, 251, 253, 0.84) !important;
+  background: #FBFBFD !important;
   border-bottom: 1px solid rgba(0, 0, 0, 0.08) !important;
-  backdrop-filter: saturate(180%) blur(20px) !important;
-  -webkit-backdrop-filter: saturate(180%) blur(20px) !important;
   box-shadow: none !important;
 }
 
@@ -607,11 +605,10 @@ body {
 .turn-banner-box,
 .waiting-turn-box,
 .hand-ended-box {
-  background: rgba(255, 255, 255, 0.94) !important;
+  background: #FFFFFF !important;
   border: 1px solid rgba(0, 0, 0, 0.08) !important;
   border-radius: 20px !important;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05) !important;
-  backdrop-filter: blur(16px) !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05) !important;
   color: var(--text-main) !important;
 }
 
@@ -680,9 +677,7 @@ body {
    APPLE SHEETS & MODALS
    ========================================================= */
 .modal-overlay {
-  background: rgba(0, 0, 0, 0.36) !important;
-  backdrop-filter: blur(8px) !important;
-  -webkit-backdrop-filter: blur(8px) !important;
+  background: rgba(15, 23, 42, 0.42) !important;
 }
 
 .modal-header-title,
@@ -1796,15 +1791,13 @@ body {
   height: 40px;
   border-radius: 12px;
   border: 1px solid var(--border-color);
-  background: rgba(255, 255, 255, 0.92);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: #FFFFFF;
   color: var(--text-main);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.08);
   transition: transform 120ms ease, background-color 140ms ease;
 }
 
@@ -1829,15 +1822,13 @@ body {
   height: 40px;
   border-radius: 12px;
   border: 1px solid var(--border-color);
-  background: rgba(255, 255, 255, 0.92);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: #FFFFFF;
   color: var(--text-main);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.08);
   transition: transform 120ms ease, background-color 140ms ease;
 }
 
@@ -1867,8 +1858,7 @@ body {
   position: fixed;
   inset: 0;
   z-index: 120;
-  background: rgba(0, 0, 0, 0.28);
-  backdrop-filter: blur(3px);
+  background: rgba(15, 23, 42, 0.36);
   display: flex;
   justify-content: flex-start;
 }
@@ -2011,13 +2001,10 @@ body:has(.is-online-gameplay) .app-footer {
   max-height: 330px;
   min-height: 220px !important;
   border-radius: 999px !important;
-  background: radial-gradient(ellipse at 50% 45%, #208B5E 0%, #106B46 58%, #094D32 100%) !important;
-  border: 13px solid #6E3F1D !important;
-  box-shadow:
-    inset 0 0 0 3px rgba(240, 198, 128, 0.38),
-    inset 0 12px 34px rgba(0, 0, 0, 0.34),
-    0 0 0 2px #4A2810,
-    0 16px 38px rgba(10, 32, 22, 0.28) !important;
+  background: #0E6947 !important;
+  background-image: radial-gradient(ellipse at 50% 45%, #1D8258 0%, #0E6947 62%, #094D32 100%) !important;
+  border: 12px solid #6E3F1D !important;
+  box-shadow: 0 10px 24px rgba(10, 32, 22, 0.22) !important;
   display: flex;
   flex-direction: column;
   align-items: center;
